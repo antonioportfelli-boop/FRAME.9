@@ -80,6 +80,9 @@ function isDropped(cp) {
 
 function foldCodePoint(ch) {
   if (isDropped(ch.codePointAt(0))) return ''
+  // Check the table first: some confusables (e.g. U+2017 DOUBLE LOW LINE) have an
+  // NFKC decomposition that would otherwise turn them into a space.
+  if (HOMOGLYPHS[ch] !== undefined) return HOMOGLYPHS[ch]
   let mapped = ''
   for (const part of ch.normalize('NFKC')) {
     if (isDropped(part.codePointAt(0))) continue

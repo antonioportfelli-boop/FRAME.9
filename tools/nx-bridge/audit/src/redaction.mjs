@@ -78,6 +78,9 @@ export const VALUE_RULES = Object.freeze([
 ])
 
 const BASE64ISH_RE = /[A-Za-z0-9+/_-]{32,}={0,2}/g
+// A match that consists only of redaction markers is already clean; without this a
+// second pass over redacted output (e.g. `?token=[REDACTED]`) would flag itself.
+const MARKER_ONLY_RE = /^(?:\[REDACTED(?:_KEY_\d+)?\])+$/
 const HEXISH_RE = /^[0-9a-fA-F-]+$/
 
 /** Shannon entropy in bits per character. */
@@ -149,6 +152,7 @@ export function findSecretRanges(input, opts = REDACTION_DEFAULTS) {
         rule.re.lastIndex++
         continue
       }
+      if (MARKER_ONLY_RE.test(m[0])) continue
       const [start, end] = originalRange(map, m.index, m.index + m[0].length, input.length)
       if (end > start) found.push({ start, end, rules: [rule.name] })
     }
