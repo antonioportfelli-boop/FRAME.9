@@ -72,9 +72,14 @@ export function indexSchemas(roots) {
     const rootId = typeof root.$id === 'string' ? resolveUri(root.$id, ANON_BASE) : `${ANON_BASE}${anon++}`
     if (!rootId) continue
     const stack = [{ node: root, base: splitFragment(rootId)[0], pointer: '', resourceRoot: root }]
+    // Shared subtrees (a DAG built in code) are indexed once, so indexing is
+    // linear in distinct nodes rather than exponential in paths.
+    const visited = new Set()
     while (stack.length) {
       const { node, base: parentBase, pointer, resourceRoot } = stack.pop()
       if (node === null || typeof node !== 'object') continue
+      if (visited.has(node)) continue
+      visited.add(node)
       let base = parentBase
       let resRoot = resourceRoot
       let ptr = pointer
@@ -167,9 +172,11 @@ export function createValidator({ schemas = [], formats = null, limits = {}, ste
         for (const [k, v] of local.anchors) if (!index.anchors.has(k)) index.anchors.set(k, v)
         base = local.baseOf.get(target) ?? ANON_BASE
         const walk = [target]
+        const walked = new Set()
         while (walk.length) {
           const n = walk.pop()
-          if (n && typeof n === 'object') {
+          if (n && typeof n === 'object' && !walked.has(n)) {
+            walked.add(n)
             if (!Array.isArray(n)) {
               if (!index.baseOf.has(n)) index.baseOf.set(n, local.baseOf.get(n) ?? base)
               if (!index.pointerOf.has(n)) index.pointerOf.set(n, local.pointerOf.get(n) ?? '')
@@ -180,7 +187,7 @@ export function createValidator({ schemas = [], formats = null, limits = {}, ste
       }
       return { status: 'ok', node: target, base, pointer: index.pointerOf.get(target) ?? '' }
     }
-    return { status: 'missing' }
+    return { status: 'invalid' }
   }
 
   function validate(target, instance, options = {}) {
@@ -191,7 +198,7 @@ export function createValidator({ schemas = [], formats = null, limits = {}, ste
     }
     const found = resolveTarget(target)
     if (found.status !== 'ok') {
-      const code = found.status === 'remote' ? 'ref_remote_denied' : 'ref_unresolved'
+      const code = found.status === 'remote' ? 'ref_remote_denied' : found.status === 'invalid' ? 'schema_invalid' : 'ref_unresolved'
       return freezeResult(false, [makeError(code, { keyword: '$ref', params: { ref: String(target) } })], {
         steps: 0,
         nodes: pre.stats.nodes,
