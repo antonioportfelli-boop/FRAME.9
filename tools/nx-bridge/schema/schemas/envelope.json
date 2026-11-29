@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/envelope.json",
+  "title": "nx-integration/v1 result envelope",
+  "description": "Frozen object returned by every public nx-bridge function. operational is always false this wave.",
+  "type": "object",
+  "required": ["operational", "status", "action", "output", "receipt", "reason", "repro", "digest"],
+  "properties": {
+    "operational": { "const": false },
+    "status": { "$ref": "common.json#status" },
+    "action": { "$ref": "common.json#action" },
+    "output": true,
+    "receipt": {
+      "anyOf": [{ "type": "null" }, { "$ref": "receipt.json" }]
+    },
+    "reason": { "$ref": "reason-code.json" },
+    "repro": { "$ref": "common.json#repro" },
+    "digest": { "$ref": "common.json#sha256Hex" }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "$comment": "A successful envelope carries ok or mock and never the deny action.",
+      "if": { "properties": { "status": { "const": "ok" } } },
+      "then": {
+        "properties": {
+          "reason": { "enum": ["ok", "mock"] },
+          "action": { "not": { "const": "deny" } }
+        }
+      }
+    },
+    {
+      "$comment": "fail_closed never leaks partial output.",
+      "if": { "properties": { "status": { "const": "fail_closed" } } },
+      "then": { "properties": { "output": { "type": "null" } } }
+    },
+    {
+      "$comment": "A denied side effect is always action=deny, status=fail_closed.",
+      "if": { "properties": { "reason": { "const": "denied_side_effect" } } },
+      "then": {
+        "properties": {
+          "action": { "const": "deny" },
+          "status": { "const": "fail_closed" }
+        }
+      }
+    },
+    {
+      "$comment": "403 is fail-closed with no retry (INTEGRATION-API.md).",
+      "if": { "properties": { "reason": { "const": "http_403" } } },
+      "then": { "properties": { "status": { "const": "fail_closed" } } }
+    },
+    {
+      "$comment": "Non-ok reasons never appear on a successful status.",
+      "if": {
+        "properties": { "reason": { "not": { "enum": ["ok", "mock"] } } }
+      },
+      "then": {
+        "properties": { "status": { "enum": ["reject", "fail_closed"] } }
+      }
+    }
+  ]
+}

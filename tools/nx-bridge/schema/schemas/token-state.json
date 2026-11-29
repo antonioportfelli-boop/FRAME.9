@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/token-state.json",
+  "title": "Public token state",
+  "description": "client.token as exposed by every nx-bridge client: presence, env name and a 12-hex fingerprint, never the secret.",
+  "$ref": "common.json#tokenState"
+}

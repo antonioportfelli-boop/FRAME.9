@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/netlify-project.json",
+  "title": "Netlify project (site) metadata",
+  "description": "Read-only project metadata from getProjects/getProject. Owner e-mail must be dropped before it reaches the bridge.",
+  "type": "object",
+  "required": ["id", "name", "url"],
+  "properties": {
+    "id": { "$ref": "common.json#netlifySiteId" },
+    "site_id": { "$ref": "common.json#netlifySiteId" },
+    "name": { "$ref": "#siteName" },
+    "url": { "$ref": "common.json#httpUrl" },
+    "ssl_url": { "$ref": "common.json#httpUrl" },
+    "admin_url": { "$ref": "common.json#httpUrl" },
+    "custom_domain": { "anyOf": [{ "type": "null" }, { "type": "string", "format": "hostname" }] },
+    "state": { "enum": ["current", "claimed", "unclaimed", "deleted"] },
+    "account_slug": { "type": "string", "maxLength": 128 },
+    "account_id": { "type": "string", "pattern": "^[0-9a-f]{24}$" },
+    "current_deploy_id": { "$ref": "common.json#netlifyDeployId" },
+    "published_deploy": { "$ref": "netlify-deploy.json" },
+    "sso": { "type": "boolean" },
+    "created_at": { "$ref": "common.json#dateTime" },
+    "updated_at": { "$ref": "common.json#dateTime" },
+    "email": false,
+    "owner_email": false,
+    "build_settings": {
+      "type": "object",
+      "properties": { "env": false }
+    }
+  },
+  "dependentRequired": {
+    "site_id": ["id"]
+  },
+  "$defs": {
+    "siteName": {
+      "$anchor": "siteName",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "fixture": {
+      "$anchor": "fixture",
+      "description": "Exact shape of NETLIFY_FIXTURES entries in netlify-client.mjs.",
+      "type": "object",
+      "required": ["name", "siteId", "primaryUrl", "deployId", "state", "sso"],
+      "properties": {
+        "name": { "$ref": "#siteName" },
+        "siteId": { "$ref": "common.json#netlifySiteId" },
+        "primaryUrl": { "$ref": "common.json#httpUrl" },
+        "deployId": { "$ref": "common.json#netlifyDeployId" },
+        "state": { "$ref": "netlify-deploy.json#deployState" },
+        "sso": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "fixtureList": {
+      "$anchor": "fixtureList",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#fixture" },
+      "uniqueItems": true
+    },
+    "list": {
+      "$anchor": "list",
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "$ref": "#" }
+    },
+    "deniedOperation": {
+      "$anchor": "deniedOperation",
+      "enum": ["createDeploy", "upload", "publish", "lock", "unlock", "rollback", "deleteSite", "setEnvVar"]
+    },
+    "transportRequest": {
+      "$anchor": "transportRequest",
+      "type": "object",
+      "required": ["operation", "params", "headers", "timeoutMs"],
+      "properties": {
+        "operation": { "enum": ["get-projects", "get-project", "get-deploy", "get-deploy-for-site"] },
+        "params": {
+          "type": "object",
+          "properties": {
+            "siteId": { "$ref": "common.json#netlifySiteId" },
+            "deployId": { "$ref": "common.json#netlifyDeployId" }
+          }
+        },
+        "headers": {
+          "type": "object",
+          "required": ["Accept"],
+          "properties": {
+            "Accept": { "const": "application/json" },
+            "Authorization": { "type": "string", "pattern": "^Bearer \\S+$" }
+          },
+          "additionalProperties": false
+        },
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "operation": { "const": "get-project" } } },
+          "then": { "properties": { "params": { "required": ["siteId"] } } }
+        },
+        {
+          "if": { "properties": { "operation": { "const": "get-deploy" } } },
+          "then": { "properties": { "params": { "required": ["deployId"] } } }
+        },
+        {
+          "if": { "properties": { "operation": { "const": "get-deploy-for-site" } } },
+          "then": { "properties": { "params": { "required": ["siteId", "deployId"] } } }
+        }
+      ]
+    }
+  }
+}

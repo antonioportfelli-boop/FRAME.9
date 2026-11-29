@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/openai-response.json",
+  "title": "OpenAI adapter complete() output",
+  "description": "Envelope output of complete(): either the deterministic mock or a redacted transport body. Exactly one branch matches.",
+  "oneOf": [{ "$ref": "#mockOutput" }, { "$ref": "#transportOutput" }],
+  "$defs": {
+    "mockOutput": {
+      "$anchor": "mockOutput",
+      "type": "object",
+      "required": ["source", "model", "text", "usage", "digest"],
+      "properties": {
+        "source": { "const": "mock" },
+        "model": { "$ref": "common.json#openaiModel" },
+        "text": { "type": "string", "pattern": "^mock:(gpt-4\\.1|gpt-4o|gpt-4o-mini|o4-mini):[0-9a-f]{24}$" },
+        "usage": { "$ref": "#usage" },
+        "digest": { "$ref": "common.json#sha256Hex" }
+      },
+      "additionalProperties": false
+    },
+    "transportOutput": {
+      "$anchor": "transportOutput",
+      "type": "object",
+      "required": ["source", "body"],
+      "properties": {
+        "source": { "const": "transport" },
+        "body": { "$ref": "common.json#redactedValue" }
+      },
+      "additionalProperties": false
+    },
+    "usage": {
+      "$anchor": "usage",
+      "type": "object",
+      "required": ["prompt", "completion", "total", "maxTokens"],
+      "properties": {
+        "prompt": { "type": "integer", "minimum": 0 },
+        "completion": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 32768 }
+      },
+      "additionalProperties": false
+    },
+    "chatCompletion": {
+      "$anchor": "chatCompletion",
+      "description": "Subset of an OpenAI chat.completion body accepted from an injected transport.",
+      "type": "object",
+      "required": ["id", "object", "model", "choices"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^chatcmpl-[A-Za-z0-9]+$" },
+        "object": { "const": "chat.completion" },
+        "created": { "type": "integer", "minimum": 0 },
+        "model": { "type": "string", "maxLength": 64 },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["index", "message", "finish_reason"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "message": {
+                "type": "object",
+                "required": ["role", "content"],
+                "properties": {
+                  "role": { "const": "assistant" },
+                  "content": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#safeString" }] }
+                }
+              },
+              "finish_reason": { "enum": ["stop", "length", "tool_calls", "content_filter"] }
+            }
+          }
+        },
+        "usage": {
+          "type": "object",
+          "properties": {
+            "prompt_tokens": { "type": "integer", "minimum": 0 },
+            "completion_tokens": { "type": "integer", "minimum": 0 },
+            "total_tokens": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

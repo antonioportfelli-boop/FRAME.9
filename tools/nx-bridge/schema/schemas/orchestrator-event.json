@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/orchestrator-event.json",
+  "title": "Orchestrator event",
+  "description": "Event emitted by the GitHub+Netlify+OpenAI orchestrator. Every event is non-operational; deny events always carry denied_side_effect.",
+  "type": "object",
+  "required": ["eventId", "runId", "seq", "ts", "kind", "operational"],
+  "properties": {
+    "eventId": { "anyOf": [{ "type": "string", "pattern": "^nxe_[0-9a-f]{8,64}$" }, { "$ref": "common.json#uuid" }] },
+    "runId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "ts": { "$ref": "common.json#dateTime" },
+    "kind": { "enum": ["plan", "step_start", "step_result", "deny", "complete", "error"] },
+    "operational": { "const": false },
+    "seed": { "$ref": "common.json#seed" },
+    "steps": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#step" } },
+    "step": { "$ref": "#step" },
+    "envelopeDigest": { "$ref": "common.json#sha256Hex" },
+    "status": { "$ref": "common.json#status" },
+    "reason": { "$ref": "reason-code.json" },
+    "summary": { "$ref": "#summary" },
+    "message": { "allOf": [{ "$ref": "common.json#safeString" }, { "maxLength": 512 }] }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "plan" } } },
+      "then": { "required": ["steps"], "properties": { "step": false, "summary": false } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "step_start" } } },
+      "then": { "required": ["step"], "properties": { "envelopeDigest": false, "status": false } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "step_result" } } },
+      "then": { "required": ["step", "envelopeDigest", "status", "reason"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "deny" } } },
+      "then": {
+        "required": ["step", "status", "reason"],
+        "properties": { "status": { "const": "fail_closed" }, "reason": { "const": "denied_side_effect" } }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "complete" } } },
+      "then": { "required": ["summary"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "error" } } },
+      "then": {
+        "required": ["reason", "message"],
+        "properties": { "reason": { "not": { "enum": ["ok", "mock"] } } }
+      }
+    }
+  ],
+  "$defs": {
+    "step": {
+      "$anchor": "step",
+      "type": "object",
+      "required": ["name", "client", "operation"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
+        "client": { "enum": ["github", "netlify", "openai", "audit", "webhook"] },
+        "operation": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$" },
+        "sideEffect": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "$anchor": "summary",
+      "type": "object",
+      "required": ["ok", "reject", "fail_closed"],
+      "properties": {
+        "ok": { "type": "integer", "minimum": 0 },
+        "reject": { "type": "integer", "minimum": 0 },
+        "fail_closed": { "type": "integer", "minimum": 0 },
+        "denied": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "stream": {
+      "$anchor": "stream",
+      "type": "array",
+      "items": { "$ref": "#" },
+      "prefixItems": [{ "properties": { "kind": { "const": "plan" } } }]
+    }
+  }
+}
