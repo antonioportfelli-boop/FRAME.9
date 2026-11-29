@@ -1,0 +1,18 @@
+{
+  "state": "proposal_catalog",
+  "note": "Capability proposals only. No proposal enables an agent, assigns a role, or flips operational state. Runtime proposals live in an injected store (default memory); this file is the side-catalog schema.",
+  "operational": false,
+  "enablesAgents": false,
+  "schema": {
+    "id": "string",
+    "agentId": "kratt-01..kratt-15",
+    "proposerId": "string",
+    "validatorId": "string|null",
+    "capabilities": "string[]",
+    "status": "pending|advisory_accepted|rejected",
+    "enabled": false,
+    "role": null,
+    "inverse": "object|null"
+  },
+  "proposals": []
+}
