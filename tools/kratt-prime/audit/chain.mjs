@@ -3,7 +3,7 @@
  * Payloads are redacted before hashing. verify() detects bitflip, splice,
  * reorder, deletion, and wrong head. Never throws. operational is always false.
  */
-import { inspectRequest, inspectValue, deepFreeze } from '../policy/inspect.mjs'
+import { inspectRequest, inspectValue, isPlainArray, isProxyValue, deepFreeze } from '../policy/inspect.mjs'
 import { redact } from '../policy/secrets.mjs'
 import { canonicalize, GENESIS_HASH, sha256Hex } from './canonicalize.mjs'
 import { createMemorySink, wrapSink } from './sink.mjs'
@@ -203,9 +203,12 @@ export function createAuditLog(options = {}) {
   }
 
   function verifyInner(maybeEntries, opts) {
-    const options = opts ?? (isOpts(maybeEntries) ? maybeEntries : undefined)
-    const source = Array.isArray(maybeEntries) ? maybeEntries : loadEntries()
-    if (!Array.isArray(source)) return verifyResult(false, 'non_plain_chain', 0, GENESIS_HASH, 0)
+    const treatedAsOpts = opts === undefined && isOpts(maybeEntries)
+    const options = opts ?? (treatedAsOpts ? maybeEntries : undefined)
+    const source = treatedAsOpts || maybeEntries === undefined ? loadEntries() : maybeEntries
+    if (isProxyValue(source) || !isPlainArray(source)) {
+      return verifyResult(false, 'non_plain_chain', 0, GENESIS_HASH, 0)
+    }
 
     if (source.length === 0) {
       const expected = options && typeof options.expectedHead === 'string' ? options.expectedHead : null
