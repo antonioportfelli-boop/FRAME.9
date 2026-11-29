@@ -46,13 +46,11 @@ export function segment(text) {
 export function estimateTextTokens(text) {
   if (typeof text !== 'string' || text.length === 0) return 0
   let total = 0
-  let prevSpace = false
   for (const run of segment(text)) {
     switch (run.kind) {
       case 'space':
         // Single spaces fold into the next word; long runs (indentation) cost extra.
         total += run.text.length > 1 ? Math.ceil(run.text.length / 4) : 0
-        prevSpace = true
         continue
       case 'word':
         total += costOfAsciiWord(run.text.length)
@@ -72,9 +70,8 @@ export function estimateTextTokens(text) {
       default:
         total += 1
     }
-    prevSpace = false
   }
-  return prevSpace ? total : total
+  return total
 }
 
 function contentToText(content) {
