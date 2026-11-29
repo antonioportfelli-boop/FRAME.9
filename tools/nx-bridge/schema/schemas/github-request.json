@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/github-request.json",
+  "title": "GitHub injected-transport request",
+  "description": "Argument passed to transport.request() by the read-mostly GitHub client. Only GET and HEAD reach a transport; write methods are denied before a request is built.",
+  "type": "object",
+  "required": ["method", "path", "query", "headers", "body", "timeoutMs"],
+  "properties": {
+    "method": { "enum": ["GET", "HEAD"] },
+    "path": { "$ref": "#apiPath" },
+    "query": { "$ref": "#query" },
+    "headers": { "$ref": "#requestHeaders" },
+    "body": { "type": "null" },
+    "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "apiPath": {
+      "$anchor": "apiPath",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^/[A-Za-z0-9._~%/:@!$&'()*+,;=-]*$",
+      "not": { "pattern": "(^|/)\\.\\.(/|$)" }
+    },
+    "query": {
+      "$anchor": "query",
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": { "pattern": "^[a-z_][a-z0-9_]*$", "maxLength": 64 },
+      "properties": {
+        "page": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "per_page": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "state": { "enum": ["open", "closed", "all"] },
+        "sort": { "type": "string", "maxLength": 32 },
+        "direction": { "enum": ["asc", "desc"] },
+        "ref": { "type": "string", "maxLength": 255 },
+        "sha": { "type": "string", "maxLength": 255 },
+        "branch": { "type": "string", "maxLength": 255 }
+      },
+      "additionalProperties": { "type": ["string", "integer", "boolean"] }
+    },
+    "requestHeaders": {
+      "$anchor": "requestHeaders",
+      "type": "object",
+      "required": ["Accept", "X-GitHub-Api-Version"],
+      "properties": {
+        "Accept": { "const": "application/vnd.github+json" },
+        "X-GitHub-Api-Version": { "const": "2022-11-28" },
+        "Authorization": {
+          "description": "Set in memory by the client when a token resolves. Never persisted; never present in fixtures.",
+          "type": "string",
+          "pattern": "^Bearer \\S+$"
+        },
+        "If-None-Match": { "type": "string", "maxLength": 128 }
+      },
+      "additionalProperties": false
+    },
+    "writeMethod": {
+      "$anchor": "writeMethod",
+      "description": "GitHub client methods that exist only to deny (denied_side_effect).",
+      "enum": ["createFile", "mergePull", "createRelease", "addCollaborator", "changeDefaultBranch", "rerunWorkflow"]
+    },
+    "readMethod": {
+      "$anchor": "readMethod",
+      "enum": ["getRepo", "listBranches", "getBranch", "listCommits", "listPulls", "listRuns", "rateLimit", "request"]
+    }
+  }
+}

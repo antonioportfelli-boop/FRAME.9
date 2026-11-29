@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/github-response.json",
+  "title": "GitHub injected-transport response",
+  "description": "Value returned by transport.request(). The client maps 401/403/404/409/422/429 to typed reasons and fails closed on 403.",
+  "type": "object",
+  "required": ["status"],
+  "properties": {
+    "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+    "headers": { "$ref": "#responseHeaders" },
+    "body": true
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": 429 } } },
+      "then": {
+        "required": ["headers"],
+        "properties": {
+          "headers": {
+            "anyOf": [
+              { "required": ["retry-after"] },
+              { "required": ["Retry-After"] },
+              { "required": ["x-ratelimit-reset"] }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "minimum": 400 } } },
+      "then": {
+        "properties": {
+          "body": { "anyOf": [{ "type": "null" }, { "$ref": "#errorBody" }] }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "responseHeaders": {
+      "$anchor": "responseHeaders",
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": { "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" },
+      "properties": {
+        "x-ratelimit-limit": { "type": ["string", "integer"] },
+        "x-ratelimit-remaining": { "type": ["string", "integer"] },
+        "x-ratelimit-reset": { "type": ["string", "integer"] },
+        "retry-after": { "type": ["string", "integer"] },
+        "Retry-After": { "type": ["string", "integer"] },
+        "link": { "$ref": "#linkHeader" },
+        "Link": { "$ref": "#linkHeader" },
+        "etag": { "type": "string", "maxLength": 128 }
+      },
+      "additionalProperties": { "type": ["string", "integer"] }
+    },
+    "linkHeader": {
+      "$anchor": "linkHeader",
+      "description": "RFC 8288 Link header with one or more rel targets (GitHub pagination).",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^<[^>]+>;\\s*rel=\"(next|prev|first|last)\"(,\\s*<[^>]+>;\\s*rel=\"(next|prev|first|last)\")*$"
+    },
+    "errorBody": {
+      "$anchor": "errorBody",
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string", "maxLength": 2048 },
+        "documentation_url": { "$ref": "common.json#httpUrl" },
+        "status": { "type": "string", "pattern": "^[1-5][0-9]{2}$" },
+        "errors": { "type": "array", "maxItems": 100 }
+      }
+    },
+    "clientOutput": {
+      "$anchor": "clientOutput",
+      "description": "Envelope output of a successful GitHub client read.",
+      "type": "object",
+      "required": ["path", "status", "body", "headers"],
+      "properties": {
+        "path": { "$ref": "github-request.json#apiPath" },
+        "status": { "enum": [200, 304] },
+        "body": true,
+        "headers": {
+          "type": "object",
+          "propertyNames": {
+            "enum": ["x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "link", "etag", "x-github-request-id"]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "repo": {
+      "$anchor": "repo",
+      "description": "Subset of the GitHub repository object the nx-bridge reads.",
+      "type": "object",
+      "required": ["name", "full_name", "default_branch"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "full_name": { "$ref": "common.json#repoSlug" },
+        "private": { "type": "boolean" },
+        "fork": { "type": "boolean" },
+        "default_branch": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "html_url": { "$ref": "common.json#httpUrl" },
+        "pushed_at": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#dateTime" }] },
+        "owner": {
+          "type": "object",
+          "required": ["login"],
+          "properties": { "login": { "$ref": "common.json#owner" } }
+        }
+      }
+    },
+    "branch": {
+      "$anchor": "branch",
+      "type": "object",
+      "required": ["name", "commit"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "protected": { "type": "boolean" },
+        "commit": {
+          "type": "object",
+          "required": ["sha"],
+          "properties": { "sha": { "$ref": "common.json#gitSha" } }
+        }
+      }
+    },
+    "rateLimit": {
+      "$anchor": "rateLimit",
+      "type": "object",
+      "required": ["resources"],
+      "properties": {
+        "resources": {
+          "type": "object",
+          "required": ["core"],
+          "additionalProperties": { "$ref": "#rateBucket" }
+        }
+      }
+    },
+    "rateBucket": {
+      "$anchor": "rateBucket",
+      "type": "object",
+      "required": ["limit", "remaining", "reset"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 0 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "reset": { "type": "integer", "minimum": 0 },
+        "used": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

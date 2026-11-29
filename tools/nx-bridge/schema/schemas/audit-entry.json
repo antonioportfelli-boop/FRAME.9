@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/audit-entry.json",
+  "title": "Hash-chained audit entry",
+  "description": "Entry appended by createAuditLog().append(). digest = sha256(canonicalize({ seq, prevDigest, ts, actor, kind, payloadRedacted })). Chain integrity is checked by semantic.mjs, not by this schema.",
+  "type": "object",
+  "required": ["seq", "ts", "actor", "kind", "requestId", "payloadRedacted", "prevDigest", "digest"],
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1 },
+    "ts": { "$ref": "common.json#dateTime" },
+    "actor": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._:@/-]+$" },
+    "kind": { "$ref": "#kind" },
+    "requestId": { "$ref": "common.json#requestId" },
+    "payloadRedacted": { "$ref": "common.json#redactedObject" },
+    "prevDigest": { "$ref": "common.json#sha256Hex" },
+    "digest": { "$ref": "common.json#sha256Hex" }
+  },
+  "additionalProperties": false,
+  "if": { "properties": { "seq": { "const": 1 } } },
+  "then": {
+    "properties": { "prevDigest": { "const": "0000000000000000000000000000000000000000000000000000000000000000" } }
+  },
+  "else": {
+    "properties": {
+      "prevDigest": { "not": { "const": "0000000000000000000000000000000000000000000000000000000000000000" } }
+    }
+  },
+  "$defs": {
+    "kind": {
+      "$anchor": "kind",
+      "enum": ["client_call", "webhook", "deny", "mock", "error"]
+    },
+    "chain": {
+      "$anchor": "chain",
+      "type": "array",
+      "maxItems": 100000,
+      "items": { "$ref": "#" }
+    },
+    "verifyResult": {
+      "$anchor": "verifyResult",
+      "type": "object",
+      "required": ["ok", "breakAt"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "breakAt": { "type": "integer", "minimum": 0 },
+        "length": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "ok": { "const": true } } },
+      "then": { "properties": { "breakAt": { "const": 0 } }, "required": ["length"] },
+      "else": { "properties": { "breakAt": { "minimum": 0 } } }
+    }
+  }
+}

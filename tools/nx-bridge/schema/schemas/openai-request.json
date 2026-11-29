@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/openai-request.json",
+  "title": "OpenAI adapter complete() request",
+  "description": "Input to complete({ requestId, model, messages, seed, budget }). mode=live is a valid shape but is always denied at runtime (denied_side_effect).",
+  "type": "object",
+  "required": ["messages"],
+  "properties": {
+    "requestId": { "$ref": "common.json#requestId" },
+    "model": { "$ref": "common.json#openaiModel" },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": { "$ref": "#message" }
+    },
+    "seed": { "$ref": "common.json#seed" },
+    "budget": { "$ref": "#budget" },
+    "mode": { "enum": ["mock", "transport", "live"] },
+    "tools": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#tool" }
+    },
+    "temperature": { "type": "number", "minimum": 0, "maximum": 2 }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "role": {
+      "$anchor": "role",
+      "enum": ["system", "user", "assistant", "tool"]
+    },
+    "message": {
+      "$anchor": "message",
+      "type": "object",
+      "required": ["role", "content"],
+      "properties": {
+        "role": { "$ref": "#role" },
+        "content": {
+          "allOf": [{ "$ref": "common.json#safeString" }, { "maxLength": 32768 }]
+        },
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+        "tool_call_id": { "type": "string", "maxLength": 128 }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "role": { "const": "tool" } } },
+      "then": { "required": ["tool_call_id"] },
+      "else": { "not": { "required": ["tool_call_id"] } }
+    },
+    "budget": {
+      "$anchor": "budget",
+      "type": "object",
+      "properties": {
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 32768 },
+        "maxCalls": { "type": "integer", "minimum": 1, "maximum": 16 }
+      },
+      "additionalProperties": false
+    },
+    "tool": {
+      "$anchor": "tool",
+      "type": "object",
+      "required": ["type", "function"],
+      "properties": {
+        "type": { "const": "function" },
+        "function": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+            "description": { "type": "string", "maxLength": 1024 },
+            "parameters": { "type": "object" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "transportRequest": {
+      "$anchor": "transportRequest",
+      "description": "What the adapter hands to an injected transport in mode=transport.",
+      "type": "object",
+      "required": ["model", "messages", "requestId"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "messages": { "type": "array", "minItems": 1, "items": { "$ref": "#message" } },
+        "requestId": { "$ref": "common.json#requestId" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

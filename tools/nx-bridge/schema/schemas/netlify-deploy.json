@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/netlify-deploy.json",
+  "title": "Netlify deploy metadata",
+  "description": "Deploy metadata from getDeploy/getDeployForSite. Metadata only; no file lists, no logs, no env.",
+  "type": "object",
+  "required": ["id", "site_id", "state", "context"],
+  "properties": {
+    "id": { "$ref": "common.json#netlifyDeployId" },
+    "site_id": { "$ref": "common.json#netlifySiteId" },
+    "state": { "$ref": "#deployState" },
+    "context": { "enum": ["deploy-preview", "production", "branch-deploy", "branch"] },
+    "name": { "type": "string", "maxLength": 128 },
+    "url": { "$ref": "common.json#httpUrl" },
+    "deploy_url": { "$ref": "common.json#httpUrl" },
+    "deploy_ssl_url": { "$ref": "common.json#httpUrl" },
+    "review_url": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#httpUrl" }] },
+    "review_id": { "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 1 }] },
+    "branch": { "anyOf": [{ "type": "null" }, { "type": "string", "maxLength": 255 }] },
+    "commit_ref": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#gitSha" }] },
+    "title": { "anyOf": [{ "type": "null" }, { "type": "string", "maxLength": 1024 }] },
+    "error_message": { "anyOf": [{ "type": "null" }, { "type": "string", "maxLength": 4096 }] },
+    "created_at": { "$ref": "common.json#dateTime" },
+    "updated_at": { "$ref": "common.json#dateTime" },
+    "published_at": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#dateTime" }] },
+    "locked": { "type": ["boolean", "null"] },
+    "email": false,
+    "user_email": false,
+    "files": false,
+    "log_access_attributes": false
+  },
+  "allOf": [
+    {
+      "$comment": "A ready production deploy has been published.",
+      "if": {
+        "properties": { "context": { "const": "production" }, "state": { "const": "ready" } }
+      },
+      "then": {
+        "required": ["published_at"],
+        "properties": { "published_at": { "type": "string" } }
+      }
+    },
+    {
+      "$comment": "A deploy preview is tied to a review (PR) number.",
+      "if": { "properties": { "context": { "const": "deploy-preview" } } },
+      "then": { "required": ["review_id"] }
+    },
+    {
+      "$comment": "error_message is only meaningful for an errored deploy.",
+      "if": {
+        "required": ["error_message"],
+        "properties": { "error_message": { "type": "string" } }
+      },
+      "then": { "properties": { "state": { "const": "error" } } }
+    }
+  ],
+  "$defs": {
+    "deployState": {
+      "$anchor": "deployState",
+      "enum": [
+        "new",
+        "pending_review",
+        "accepted",
+        "rejected",
+        "enqueued",
+        "building",
+        "uploading",
+        "uploaded",
+        "preparing",
+        "prepared",
+        "processing",
+        "processed",
+        "ready",
+        "error",
+        "retrying"
+      ]
+    },
+    "previewMeta": {
+      "$anchor": "previewMeta",
+      "description": "Normalised deploy-preview record the bridge stores (camelCase).",
+      "type": "object",
+      "required": ["siteId", "deployId", "state", "context", "previewUrl"],
+      "properties": {
+        "siteId": { "$ref": "common.json#netlifySiteId" },
+        "deployId": { "$ref": "common.json#netlifyDeployId" },
+        "state": { "$ref": "#deployState" },
+        "context": { "enum": ["deploy-preview", "production", "branch"] },
+        "previewUrl": { "$ref": "common.json#httpUrl" },
+        "publishedAt": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#dateTime" }] },
+        "commitRef": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#gitSha" }] }
+      },
+      "additionalProperties": false
+    }
+  }
+}
