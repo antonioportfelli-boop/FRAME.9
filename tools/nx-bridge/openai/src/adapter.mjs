@@ -19,6 +19,7 @@ import { REASONS } from './reason-codes.mjs'
 import { buildChatRequest, buildEmbeddingsRequest, buildModelsRequest, planDispatch } from './request-builder.mjs'
 import { parseChatCompletion, parseEmbeddings, parseErrorBody, parseModelList } from './response-parser.mjs'
 import { assembleChunks, buildChunks, parseSse, streamChunks, toSse } from './streaming.mjs'
+import { createSessionGuard } from './session-guard.mjs'
 import { resolveOpenaiToken } from './token-resolver.mjs'
 import { estimatePromptTokens } from './tokenizer.mjs'
 import { validateToolCall } from './tools.mjs'
@@ -47,6 +48,7 @@ export function createOpenaiAdapter(options = {}) {
   const audit = createAuditLog({ sink: opts.auditSink })
   const ledger = createUsageLedger({ sink: opts.ledgerSink })
   const conversations = createConversationStore({ sink: opts.conversationSink, seed: baseSeed, messageLimits: limits, clock: clock ?? undefined, limits: opts.storeLimits })
+  const guard = createSessionGuard({ ...(isObject(opts.sessionLimits) ? opts.sessionLimits : {}), now: clock ?? undefined })
   let callCounter = 0
 
   function nowMs() {
@@ -112,6 +114,8 @@ export function createOpenaiAdapter(options = {}) {
     if (!budget.ok) return { ok: false, deny: deny(budget.reason, ctx) }
     const plan = planDispatch({ mode: ctx.mode, transport })
     if (!plan.allowed) return { ok: false, deny: deny(plan.reason, ctx) }
+    const admitted = guard.admit(budget.estimate.total)
+    if (!admitted.ok) return { ok: false, deny: deny(admitted.reason, ctx) }
     return { ok: true, ctx, model, budget: budget.estimate, plan, fallback: resolved.fallback }
   }
 
@@ -126,6 +130,7 @@ export function createOpenaiAdapter(options = {}) {
     }
     const usage = completion.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
     const entry = ledger.record({ requestId: ctx.requestId, kind: ctx.method, model: model.id, source, reason, usage })
+    guard.consume(usage.total_tokens)
     const first = completion.choices[0]
     const output = {
       source,
@@ -394,6 +399,7 @@ export function createOpenaiAdapter(options = {}) {
       transcript,
     }),
     ledger: Object.freeze({ totals: ledger.totals, entries: ledger.entries, verify: ledger.verify, remaining: ledger.remaining }),
+    session: Object.freeze({ state: guard.state }),
     audit: Object.freeze({ list: audit.list, verifyChain: audit.verifyChain, length: audit.length }),
     ...denied,
   })

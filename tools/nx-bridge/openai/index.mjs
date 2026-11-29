@@ -16,3 +16,4 @@ export { createConversationStore, createMemorySink } from './src/conversation-st
 export { renderTranscript, redactMessages } from './src/transcript.mjs'
 export { createUsageLedger } from './src/usage-ledger.mjs'
 export { detectLanguage } from './src/language.mjs'
+export { createSessionGuard } from './src/session-guard.mjs'
