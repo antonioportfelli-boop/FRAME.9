@@ -133,6 +133,7 @@ export function createOpenaiAdapter(options = {}) {
       requestedModel: fallback ? null : model.id,
       modelFallback: fallback,
       id: completion.id,
+      created: completion.created ?? 0,
       text: typeof first?.message?.content === 'string' ? first.message.content : null,
       toolCalls: first?.message?.tool_calls ?? [],
       finishReason: first?.finish_reason ?? null,
