@@ -16,7 +16,7 @@ export const REPLY_PRIMER_TOKENS = 3
 /* Overhead per tool definition (name, description wrapper, schema framing). */
 export const TOOL_OVERHEAD_TOKENS = 8
 
-const RUN_RE = /(\s+)|([A-Za-z]+)|(\d+)|([\u00C0-\u024F\u0400-\u04FF]+|[A-Za-z\u00C0-\u024F]+)|([\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF])|([^\sA-Za-z\d])/gu
+const RUN_RE = /(\s+)|([A-Za-z]*[\u00C0-\u024F\u0400-\u04FF][A-Za-z\u00C0-\u024F\u0400-\u04FF]*)|([A-Za-z]+)|(\d+)|([\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF])|([^\sA-Za-z\d])/gu
 
 function costOfAsciiWord(len) {
   if (len <= 4) return 1
@@ -34,9 +34,9 @@ export function segment(text) {
   let m
   while ((m = RUN_RE.exec(text)) !== null) {
     if (m[1]) out.push({ kind: 'space', text: m[1] })
-    else if (m[2]) out.push({ kind: 'word', text: m[2] })
-    else if (m[3]) out.push({ kind: 'number', text: m[3] })
-    else if (m[4]) out.push({ kind: 'word_intl', text: m[4] })
+    else if (m[2]) out.push({ kind: 'word_intl', text: m[2] })
+    else if (m[3]) out.push({ kind: 'word', text: m[3] })
+    else if (m[4]) out.push({ kind: 'number', text: m[4] })
     else if (m[5]) out.push({ kind: 'cjk', text: m[5] })
     else if (m[6]) out.push({ kind: 'punct', text: m[6] })
   }

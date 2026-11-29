@@ -208,8 +208,19 @@ export function exampleFor(schema, prng, depth = 0) {
       const min = Number.isInteger(schema.minItems) ? schema.minItems : 1
       const max = Number.isInteger(schema.maxItems) ? schema.maxItems : Math.max(min, 3)
       const n = prng.int(min, Math.max(min, Math.min(max, min + 2)))
+      const itemSchema = schema.items ?? { type: 'string' }
+      if (schema.uniqueItems === true && Array.isArray(itemSchema.enum)) {
+        return prng.shuffle(itemSchema.enum).slice(0, Math.max(Math.min(min, itemSchema.enum.length), Math.min(n, itemSchema.enum.length)))
+      }
       const items = []
-      for (let i = 0; i < n; i += 1) items.push(exampleFor(schema.items ?? { type: 'string' }, prng, depth + 1))
+      const seen = new Set()
+      for (let tries = 0; items.length < n && tries < n * 8; tries += 1) {
+        const v = exampleFor(itemSchema, prng, depth + 1)
+        const key = JSON.stringify(v)
+        if (schema.uniqueItems === true && seen.has(key)) continue
+        seen.add(key)
+        items.push(v)
+      }
       return items
     }
     case 'string': {
