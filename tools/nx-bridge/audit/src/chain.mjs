@@ -145,15 +145,21 @@ export function verifyChain(entries, { anchor = GENESIS_ANCHOR } = {}) {
     } catch {
       reason = C.malformedEntry
     }
-    if (reason) {
-      const seq = Number.isSafeInteger(entries[i]?.seq) && entries[i].seq > 0 ? entries[i].seq : expectedSeq
-      return Object.freeze({ ok: false, breakAt: seq, index: i, reason, length: entries.length, head })
-    }
+    if (reason) return Object.freeze({ ok: false, breakAt: safeSeq(entries[i], expectedSeq), index: i, reason, length: entries.length, head })
     prev = entries[i].digest
     head = Object.freeze({ seq: entries[i].seq, digest: prev })
     expectedSeq++
   }
   return Object.freeze({ ok: true, breakAt: 0, index: -1, reason: C.ok, length: entries.length, head })
+}
+
+/** The entry's own seq when readable and positive, else `fallback`. Never throws. */
+function safeSeq(entry, fallback) {
+  try {
+    return Number.isSafeInteger(entry?.seq) && entry.seq > 0 ? entry.seq : fallback
+  } catch {
+    return fallback
+  }
 }
 
 /** Head link of a (verified or not) entry list. */

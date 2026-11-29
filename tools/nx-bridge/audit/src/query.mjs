@@ -123,7 +123,9 @@ export function tokenize(src) {
 }
 
 function validateTerm(tok) {
-  const field = FIELD_LOOKUP[tok.field.toLowerCase()]
+  const key = tok.field.toLowerCase()
+  // Own-property lookup only: `__proto__` / `constructor` must not resolve.
+  const field = Object.hasOwn(FIELD_LOOKUP, key) ? FIELD_LOOKUP[key] : null
   if (!field) throw new QueryError(Q.unknownField, tok.pos)
   const v = tok.value
   if (v.length === 0 && !tok.prefix) throw new QueryError(Q.invalidValue, tok.vpos)
