@@ -103,3 +103,28 @@ test('public index exports the documented entry points', () => {
     assert.ok(name in publicApi, name)
   }
 })
+
+const SECURITY = readFileSync(join(HERE, '..', 'docs', 'SECURITY-MODEL.md'), 'utf8')
+
+test('security model: every guarantee row cites at least one existing test file', () => {
+  const rows = SECURITY.split('\n').filter((l) => /^\| G\d+ \|/.test(l))
+  assert.ok(rows.length >= 12)
+  for (const row of rows) {
+    const cited = [...row.matchAll(/`(test\/[a-z-]+\.test\.mjs)`/g)].map((m) => m[1])
+    assert.ok(cited.length > 0, row.slice(0, 12))
+    for (const file of cited) assert.doesNotThrow(() => readFileSync(join(HERE, '..', file)), file)
+  }
+})
+
+test('security model: guarantee ids are sequential', () => {
+  const ids = [...SECURITY.matchAll(/^\| G(\d+) \|/gm)].map((m) => Number(m[1]))
+  assert.deepEqual(ids, ids.map((_, i) => i + 1))
+})
+
+test('security model: G6 ordering — secret is rejected before session admission counts the request', async () => {
+  const a = createOpenaiAdapter({ env: {}, sessionLimits: { maxRequestsPerMinute: 1 } })
+  const secret = ['sk', 'x'.repeat(28)].join('-')
+  assert.equal((await a.complete({ messages: [{ role: 'user', content: secret }] })).reason, 'secret_in_prompt')
+  assert.equal(a.session.state().requestsInWindow, 0)
+  assert.equal((await a.complete({ messages: enPrompt('en.plan') })).status, 'ok')
+})
