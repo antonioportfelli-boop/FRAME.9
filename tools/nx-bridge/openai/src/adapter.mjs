@@ -8,7 +8,7 @@
 import { canonicalize, failClosed, NX_API_VERSION, ok, rejected, sha256Hex } from '../_common/integration-api.mjs'
 import { createAuditLog } from '../_common/audit-log.mjs'
 import { buildReceipt } from '../_common/webhook-receipt.mjs'
-import { checkBudget } from './budget.mjs'
+import { checkBudget, fitMessages } from './budget.mjs'
 import { createConversationStore } from './conversation-store.mjs'
 import { mockEmbeddings } from './embeddings.mjs'
 import { checkChatRequest, checkSecrets, resolveLimits } from './hygiene.mjs'
@@ -18,7 +18,7 @@ import { deriveSeed } from './prng.mjs'
 import { REASONS } from './reason-codes.mjs'
 import { buildChatRequest, buildEmbeddingsRequest, buildModelsRequest, planDispatch } from './request-builder.mjs'
 import { parseChatCompletion, parseEmbeddings, parseErrorBody, parseModelList } from './response-parser.mjs'
-import { assembleChunks, buildChunks, streamChunks, toSse } from './streaming.mjs'
+import { assembleChunks, buildChunks, parseSse, streamChunks, toSse } from './streaming.mjs'
 import { resolveOpenaiToken } from './token-resolver.mjs'
 import { estimatePromptTokens } from './tokenizer.mjs'
 import { validateToolCall } from './tools.mjs'
@@ -212,7 +212,6 @@ export function createOpenaiAdapter(options = {}) {
         const descriptor = buildChatRequest({ ...request, model: model.id, requestId: ctx.requestId, stream: true }, { tokenPresent: token.present })
         const res = await viaTransport(descriptor, ctx)
         if (!res.ok) return deny(res.reason, ctx)
-        const { parseSse } = await import('./streaming.mjs')
         const parsed = parseSse(typeof res.body === 'string' ? res.body : '')
         const assembled = parsed.done ? assembleChunks(parsed.chunks) : null
         if (!assembled) return deny(REASONS.BAD_RESPONSE, ctx)
@@ -349,7 +348,6 @@ export function createOpenaiAdapter(options = {}) {
     if (!preCheck.ok) return deny(preCheck.reason, { method: 'conversations.complete', seed: baseSeed })
     let history = [...conv.value.messages, ...userMessages]
     if (Number.isInteger(req.maxPromptTokens)) {
-      const { fitMessages } = await import('./budget.mjs')
       history = fitMessages(history, req.maxPromptTokens, { tools: req.tools }).messages
     }
     const env = await complete({ ...req, messages: history })
