@@ -23,7 +23,12 @@ export function createRegistry({ maxSeriesPerMetric = DEFAULT_MAX_SERIES_PER_MET
   function instrument(type, name, help) {
     const n = sanitizeMetricName(name)
     const existing = instruments.get(n)
-    if (existing) return existing
+    if (existing) {
+      if (existing.type === type) return existing
+      const alt = `${n}_${type}`
+      if (instruments.has(alt) && instruments.get(alt).type === type) return instruments.get(alt)
+      return instrument(type, alt, help)
+    }
     const h = help || helpFor(n)
     let inst
     if (type === 'counter') inst = createCounter({ name: n, help: h })
@@ -58,21 +63,21 @@ export function createRegistry({ maxSeriesPerMetric = DEFAULT_MAX_SERIES_PER_MET
   function inc(name, delta, labels) {
     const inst = counter(name)
     const decision = admit(name, labels)
-    inst.inc(delta, decision.labels)
+    if (inst && typeof inst.inc === 'function') inst.inc(delta, decision.labels)
     return decision
   }
 
   function setGauge(name, value, labels) {
     const inst = gauge(name)
     const decision = admit(name, labels)
-    inst.set(value, decision.labels)
+    if (inst && typeof inst.set === 'function') inst.set(value, decision.labels)
     return decision
   }
 
   function observe(name, value, labels) {
     const inst = histogram(name)
     const decision = admit(name, labels)
-    inst.observe(value, decision.labels)
+    if (inst && typeof inst.observe === 'function') inst.observe(value, decision.labels)
     return decision
   }
 

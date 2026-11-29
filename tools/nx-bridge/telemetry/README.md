@@ -4,7 +4,7 @@ Redacted metrics, traces, and exporters for GitHub, Netlify, and OpenAI
 integration calls. This package lives entirely under
 `tools/nx-bridge/telemetry/**` and is part of BUILD-NX lane L08.
 
-`apiVersion`: `nx-integration/v1`  
+`apiVersion`: `nx-integration/v1`
 `operational`: always `false` this wave.
 
 The pipeline never opens a socket, never binds a port, never reads

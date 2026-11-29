@@ -30,7 +30,8 @@ export function successRate({ total, errors, successes }) {
 
 export function errorBudget({ sloTarget } = {}) {
   const target = clamp(asFinite(sloTarget, DEFAULT_SLO.availabilityTarget), 0, 1)
-  return Object.freeze({ target, budget: clamp(1 - target, 0, 1) })
+  const budget = clamp(Math.round((1 - target) * 1e12) / 1e12, 0, 1)
+  return Object.freeze({ target, budget })
 }
 
 export function safeDiv(a, b, fallback = 0) {
@@ -47,6 +48,6 @@ export function classifyBurn(burn) {
   if (b >= 14.4) return 'critical'
   if (b >= 6) return 'high'
   if (b >= 3) return 'elevated'
-  if (b >= 1) return 'budget'
+  if (b + 1e-9 >= 1) return 'budget'
   return 'healthy'
 }

@@ -11,7 +11,7 @@ import { errorRate, classifyBurn } from '../slo/helpers.mjs'
 describe('budgetBurn', () => {
   it('is 1.0 when the short-window error rate equals the budget', () => {
     const r = budgetBurn({ total: 100, errors: 1, sloTarget: 0.99, windowMs: 3_600_000, longWindowMs: 86_400_000 })
-    assert.equal(r.budget, 0.010000000000000009) // 1 - 0.99, floating point
+    assert.ok(Math.abs(r.budget - 0.01) < 1e-12)
     assert.ok(Math.abs(r.short.burn - 1) < 1e-12)
     assert.equal(r.class, 'budget')
   })
