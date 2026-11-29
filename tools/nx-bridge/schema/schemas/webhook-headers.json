@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/webhook-headers.json",
+  "title": "Inbound webhook headers",
+  "description": "Header map passed to verifyWebhook(). One signature header is required; credential-bearing headers are forbidden because webhooks authenticate by HMAC only.",
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 64,
+  "propertyNames": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128,
+    "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+  },
+  "properties": {
+    "content-type": { "type": "string", "pattern": "^application/json(\\s*;.*)?$" },
+    "Content-Type": { "type": "string", "pattern": "^application/json(\\s*;.*)?$" },
+    "x-nx-signature": { "$ref": "#nxSignature" },
+    "X-Nx-Signature": { "$ref": "#nxSignature" },
+    "x-hub-signature-256": { "type": "string", "pattern": "^sha256=[0-9a-f]{64}$" },
+    "x-nx-delivery": { "$ref": "common.json#uuid" },
+    "x-github-delivery": { "$ref": "common.json#uuid" },
+    "x-nx-timestamp": { "$ref": "common.json#dateTime" },
+    "x-github-event": { "enum": ["push", "pull_request", "workflow_run", "ping"] },
+    "x-netlify-event": { "enum": ["deploy_created", "deploy_building", "deploy_failed", "deploy_succeeded"] },
+    "authorization": false,
+    "Authorization": false,
+    "cookie": false,
+    "Cookie": false,
+    "set-cookie": false
+  },
+  "additionalProperties": { "type": "string", "maxLength": 8192 },
+  "anyOf": [
+    { "required": ["x-nx-signature"] },
+    { "required": ["X-Nx-Signature"] },
+    { "required": ["x-hub-signature-256"] }
+  ],
+  "dependentRequired": {
+    "x-github-event": ["x-github-delivery"]
+  },
+  "$defs": {
+    "nxSignature": {
+      "$anchor": "nxSignature",
+      "type": "string",
+      "pattern": "^(sha256=)?[0-9a-f]{64}$"
+    }
+  }
+}

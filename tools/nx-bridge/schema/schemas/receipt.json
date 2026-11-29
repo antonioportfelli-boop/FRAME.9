@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/receipt.json",
+  "title": "NxReceipt",
+  "description": "Frozen receipt built by buildReceipt(). Signature is HMAC-SHA256 over the canonical unsigned fields; an empty hex means the receipt was built without a secret.",
+  "type": "object",
+  "required": [
+    "id",
+    "ts",
+    "source",
+    "type",
+    "action",
+    "status",
+    "requestId",
+    "seed",
+    "payloadRedacted",
+    "nonce",
+    "signature"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "format": "nx-receipt-id" },
+    "ts": { "$ref": "common.json#dateTime" },
+    "source": { "$ref": "common.json#source" },
+    "type": { "$ref": "common.json#receiptType" },
+    "action": { "$ref": "common.json#action" },
+    "status": { "$ref": "common.json#status" },
+    "repo": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#repoSlug" }] },
+    "ref": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#gitRef" }] },
+    "siteId": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#netlifySiteId" }] },
+    "deployId": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#netlifyDeployId" }] },
+    "previewUrl": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#httpUrl" }] },
+    "requestId": { "$ref": "common.json#requestId" },
+    "seed": { "$ref": "common.json#seed" },
+    "payloadRedacted": { "$ref": "common.json#redactedObject" },
+    "nonce": { "type": "string", "format": "nx-nonce" },
+    "signature": { "$ref": "#signature" }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    { "$ref": "#sourceMatchesType" },
+    {
+      "$comment": "Netlify identifiers only appear on netlify receipts.",
+      "if": {
+        "anyOf": [
+          { "required": ["siteId"], "properties": { "siteId": { "type": "string" } } },
+          { "required": ["deployId"], "properties": { "deployId": { "type": "string" } } },
+          { "required": ["previewUrl"], "properties": { "previewUrl": { "type": "string" } } }
+        ]
+      },
+      "then": { "properties": { "source": { "const": "netlify" } } }
+    },
+    {
+      "$comment": "Git identifiers only appear on github receipts.",
+      "if": {
+        "anyOf": [
+          { "required": ["repo"], "properties": { "repo": { "type": "string" } } },
+          { "required": ["ref"], "properties": { "ref": { "type": "string" } } }
+        ]
+      },
+      "then": { "properties": { "source": { "const": "github" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "nx.deny" } } },
+      "then": { "properties": { "action": { "const": "deny" }, "status": { "const": "fail_closed" } } }
+    }
+  ],
+  "$defs": {
+    "signature": {
+      "$anchor": "signature",
+      "type": "object",
+      "required": ["alg", "hex"],
+      "properties": {
+        "alg": { "const": "hmac-sha256" },
+        "hex": { "anyOf": [{ "const": "" }, { "$ref": "common.json#sha256Hex" }] }
+      },
+      "additionalProperties": false
+    },
+    "sourceMatchesType": {
+      "$anchor": "sourceMatchesType",
+      "oneOf": [
+        { "required": ["source", "type"], "properties": { "source": { "const": "github" }, "type": { "pattern": "^github\\." } } },
+        { "required": ["source", "type"], "properties": { "source": { "const": "netlify" }, "type": { "pattern": "^netlify\\." } } },
+        { "required": ["source", "type"], "properties": { "source": { "const": "openai" }, "type": { "pattern": "^openai\\." } } },
+        { "required": ["source", "type"], "properties": { "source": { "const": "nx" }, "type": { "pattern": "^nx\\." } } }
+      ]
+    },
+    "signedReceipt": {
+      "$anchor": "signedReceipt",
+      "description": "A receipt that must carry a non-empty signature (webhook ingress).",
+      "allOf": [
+        { "$ref": "#" },
+        { "properties": { "signature": { "properties": { "hex": { "minLength": 64 } } } } }
+      ]
+    }
+  }
+}

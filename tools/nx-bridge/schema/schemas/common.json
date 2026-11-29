@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/common.json",
+  "title": "nx-integration/v1 shared definitions",
+  "description": "Scalar and small-object definitions referenced by every other nx-bridge schema.",
+  "$defs": {
+    "apiVersion": {
+      "$anchor": "apiVersion",
+      "const": "nx-integration/v1"
+    },
+    "sha256Hex": {
+      "$anchor": "sha256Hex",
+      "type": "string",
+      "format": "sha256-hex"
+    },
+    "gitSha": {
+      "$anchor": "gitSha",
+      "type": "string",
+      "format": "git-sha"
+    },
+    "uuid": {
+      "$anchor": "uuid",
+      "type": "string",
+      "format": "uuid"
+    },
+    "dateTime": {
+      "$anchor": "dateTime",
+      "type": "string",
+      "format": "date-time"
+    },
+    "uri": {
+      "$anchor": "uri",
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "httpUrl": {
+      "$anchor": "httpUrl",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "maxLength": 2048
+    },
+    "seed": {
+      "$anchor": "seed",
+      "type": "string",
+      "maxLength": 256
+    },
+    "requestId": {
+      "$anchor": "requestId",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]*$"
+    },
+    "status": {
+      "$anchor": "status",
+      "enum": ["ok", "reject", "fail_closed"]
+    },
+    "action": {
+      "$anchor": "action",
+      "enum": ["read", "preview_meta", "complete", "deny"]
+    },
+    "source": {
+      "$anchor": "source",
+      "enum": ["github", "netlify", "openai", "nx"]
+    },
+    "receiptType": {
+      "$anchor": "receiptType",
+      "enum": [
+        "github.push",
+        "github.pull_request",
+        "github.workflow_run",
+        "netlify.deploy_preview",
+        "netlify.deploy",
+        "openai.completion",
+        "nx.heartbeat",
+        "nx.deny"
+      ]
+    },
+    "repoSlug": {
+      "$anchor": "repoSlug",
+      "type": "string",
+      "format": "repo-slug"
+    },
+    "gitRef": {
+      "$anchor": "gitRef",
+      "type": "string",
+      "format": "git-ref"
+    },
+    "owner": {
+      "$anchor": "owner",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+    },
+    "netlifySiteId": {
+      "$anchor": "netlifySiteId",
+      "type": "string",
+      "format": "uuid"
+    },
+    "netlifyDeployId": {
+      "$anchor": "netlifyDeployId",
+      "type": "string",
+      "format": "netlify-deploy-id"
+    },
+    "openaiModel": {
+      "$anchor": "openaiModel",
+      "enum": ["gpt-4.1", "gpt-4o", "gpt-4o-mini", "o4-mini"]
+    },
+    "redactedObject": {
+      "$anchor": "redactedObject",
+      "description": "Payload after redaction: no key may look like a credential unless its value is the redaction marker, and no string may carry a token shape.",
+      "type": "object",
+      "patternProperties": {
+        "([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc][Oo][Oo][Kk][Ii][Ee])": { "const": "[REDACTED]" }
+      },
+      "additionalProperties": { "$ref": "#redactedValue" }
+    },
+    "redactedValue": {
+      "$anchor": "redactedValue",
+      "anyOf": [
+        { "type": ["null", "boolean", "number"] },
+        { "$ref": "#safeString" },
+        { "type": "array", "items": { "$ref": "#redactedValue" } },
+        { "$ref": "#redactedObject" }
+      ]
+    },
+    "safeString": {
+      "$anchor": "safeString",
+      "type": "string",
+      "not": {
+        "pattern": "(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|nfp_[A-Za-z0-9]{8,}|nf_[A-Za-z0-9]{8,}|Bearer\\s+\\S+)"
+      }
+    },
+    "repro": {
+      "$anchor": "repro",
+      "type": "object",
+      "required": ["seed", "apiVersion"],
+      "properties": {
+        "seed": { "$ref": "#seed" },
+        "apiVersion": { "$ref": "#apiVersion" }
+      },
+      "additionalProperties": false
+    },
+    "tokenState": {
+      "$anchor": "tokenState",
+      "description": "Public token state returned by resolveToken/publicTokenState. Never carries the raw token.",
+      "type": "object",
+      "required": ["present", "name", "fingerprint"],
+      "properties": {
+        "present": { "type": "boolean" },
+        "name": {
+          "enum": [null, "GITHUB_TOKEN", "GH_TOKEN", "NETLIFY_AUTH_TOKEN", "NETLIFY_TOKEN", "OPENAI_API_KEY", "NX_WEBHOOK_SECRET"]
+        },
+        "fingerprint": {
+          "anyOf": [{ "type": "null" }, { "type": "string", "format": "token-fingerprint" }]
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "present": { "const": true } } },
+      "then": {
+        "properties": {
+          "name": { "type": "string" },
+          "fingerprint": { "type": "string" }
+        }
+      },
+      "else": {
+        "properties": {
+          "name": { "type": "null" },
+          "fingerprint": { "type": "null" }
+        }
+      }
+    }
+  }
+}

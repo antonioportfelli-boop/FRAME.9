@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/reason-code.json",
+  "title": "nx-integration/v1 envelope reason code",
+  "description": "Normative list mirrored by src/reason-codes.mjs and README.md. Generic http_<status> codes are accepted for upstream statuses without a dedicated entry.",
+  "anyOf": [
+    {
+      "enum": [
+        "ok",
+        "mock",
+        "reject",
+        "missing_token",
+        "denied_side_effect",
+        "malformed_input",
+        "transport_forbidden",
+        "transport_error",
+        "http_401",
+        "http_403",
+        "http_404",
+        "http_409",
+        "http_422",
+        "http_429",
+        "http_unknown",
+        "signature_invalid",
+        "replay",
+        "timestamp_window",
+        "timeout",
+        "secret_in_prompt",
+        "schema_unknown",
+        "version_unpinned",
+        "hostile_input"
+      ]
+    },
+    {
+      "type": "string",
+      "pattern": "^http_[1-5][0-9]{2}$"
+    }
+  ]
+}

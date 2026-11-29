@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nx-bridge.invalid/schema/v1/catalog-record.json",
+  "title": "Catalog record (repo, site or model)",
+  "description": "Discriminated by kind. Repos record which branch work targets; FRAME.9 work targets Forge.-9 and KRATT-PRIME repos are never targets this wave.",
+  "oneOf": [{ "$ref": "#repoRecord" }, { "$ref": "#siteRecord" }, { "$ref": "#modelRecord" }],
+  "$defs": {
+    "repoRecord": {
+      "$anchor": "repoRecord",
+      "type": "object",
+      "required": ["kind", "owner", "name", "defaultBranch", "workBranch", "target"],
+      "properties": {
+        "kind": { "const": "repo" },
+        "owner": { "enum": ["antonioportfelli-boop", "3XTRINITY-CORPORATION-AND-SOFTWARE"] },
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$" },
+        "defaultBranch": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "workBranch": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "headSha": { "anyOf": [{ "type": "null" }, { "$ref": "common.json#gitSha" }] },
+        "target": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 512 }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "FRAME.9 work targets Forge.-9, never main.",
+          "if": {
+            "properties": { "owner": { "const": "antonioportfelli-boop" }, "name": { "const": "FRAME.9" }, "target": { "const": true } }
+          },
+          "then": { "properties": { "workBranch": { "const": "Forge.-9" } } }
+        },
+        {
+          "$comment": "KRATT-PRIME is out of wave on both remotes.",
+          "if": { "properties": { "name": { "const": "KRATT-PRIME" } } },
+          "then": { "properties": { "target": { "const": false } } }
+        }
+      ]
+    },
+    "siteRecord": {
+      "$anchor": "siteRecord",
+      "type": "object",
+      "required": ["kind", "name", "siteId", "primaryUrl", "deployId", "state", "sso"],
+      "properties": {
+        "kind": { "const": "site" },
+        "name": { "$ref": "netlify-project.json#siteName" },
+        "siteId": { "$ref": "common.json#netlifySiteId" },
+        "primaryUrl": { "$ref": "common.json#httpUrl" },
+        "deployId": { "$ref": "common.json#netlifyDeployId" },
+        "state": { "$ref": "netlify-deploy.json#deployState" },
+        "sso": { "type": "boolean" },
+        "teamId": { "type": "string", "pattern": "^[0-9a-f]{24}$" }
+      },
+      "additionalProperties": false
+    },
+    "modelRecord": {
+      "$anchor": "modelRecord",
+      "type": "object",
+      "required": ["kind", "id", "provider", "mock"],
+      "properties": {
+        "kind": { "const": "model" },
+        "id": { "$ref": "common.json#openaiModel" },
+        "provider": { "const": "openai" },
+        "mock": { "const": true },
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 32768 }
+      },
+      "additionalProperties": false
+    },
+    "catalog": {
+      "$anchor": "catalog",
+      "type": "object",
+      "required": ["apiVersion", "records"],
+      "properties": {
+        "apiVersion": { "$ref": "common.json#apiVersion" },
+        "surveyedAt": { "$ref": "common.json#dateTime" },
+        "records": { "type": "array", "items": { "$ref": "#" }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    }
+  }
+}
