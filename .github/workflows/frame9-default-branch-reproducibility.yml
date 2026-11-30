@@ -26,7 +26,7 @@ jobs:
       DATABASE_URL: ""
     steps:
       - name: Checkout repair branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: true
       - name: Setup Node.js 22
@@ -61,7 +61,7 @@ jobs:
       DATABASE_URL: ""
     steps:
       - name: Checkout tested ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref_name }}
       - name: Setup Node.js 22
@@ -115,7 +115,7 @@ jobs:
       GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
     steps:
       - name: Checkout history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install checksum-pinned gitleaks
