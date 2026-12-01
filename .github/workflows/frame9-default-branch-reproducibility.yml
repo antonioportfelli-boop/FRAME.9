@@ -90,7 +90,42 @@ jobs:
       - name: Lint
         run: npm run lint -- --max-warnings=0
       - name: Authentication invariant
-        run: npm run check:auth
+        run: |
+          set -euo pipefail
+          npm run dev > /tmp/frame9-vite-dev.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          node --input-type=module <<'NODE'
+          const endpoint = "http://127.0.0.1:8080/__app-env";
+          const deadline = Date.now() + 30000;
+          let lastError = "server did not become ready";
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch(endpoint, { signal: AbortSignal.timeout(1000) });
+              if (response.ok) {
+                const value = await response.json();
+                if (value === null || typeof value !== "object" || Array.isArray(value)) {
+                  throw new Error("/__app-env did not return a JSON object");
+                }
+                console.log("Vite dev server /__app-env is ready");
+                process.exit(0);
+              }
+              lastError = "HTTP " + response.status;
+            } catch (error) {
+              lastError = error instanceof Error ? error.message : String(error);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+          console.error("Vite dev server did not expose /__app-env within 30 seconds: " + lastError);
+          process.exit(1);
+          NODE
+
+          npm run check:auth
       - name: Test
         run: npm test
       - name: Build without database migration
