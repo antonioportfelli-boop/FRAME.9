@@ -30,7 +30,7 @@ export const githubRequest = Object.freeze({
     { name: 'wrong api version header', value: r({ headers: { ...headers, 'X-GitHub-Api-Version': '2020-01-01' } }), codes: ['const_mismatch'] },
     { name: 'extra header', value: r({ headers: { ...headers, Cookie: 'x' } }), codes: ['additional_property'] },
     { name: 'malformed authorization', value: r({ headers: { ...headers, Authorization: 'token abc' } }), codes: ['pattern_mismatch'] },
-    { name: 'missing timeout', value: (({ timeoutMs, ...rest }) => rest)(req), codes: ['required_missing'] },
+    { name: 'missing timeout', value: (({ timeoutMs: _timeoutMs, ...rest }) => rest)(req), codes: ['required_missing'] },
   ],
 })
 
