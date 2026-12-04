@@ -1,5 +1,5 @@
 /** Error taxonomy for integration failures, independent of metric labels. */
-import { classifyReason, normalizeReason, reasonFromHttpStatus } from '../reason-codes.mjs'
+import { normalizeReason, reasonFromHttpStatus } from '../reason-codes.mjs'
 import { asInteger, asObject, asString } from '../guards.mjs'
 
 export const ERROR_CLASSES = Object.freeze([
