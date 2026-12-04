@@ -69,7 +69,7 @@ function subjectCitations(input) {
   return citations
 }
 
-function buildOutput({ requestId, seed, input, findings, invariantsChecked, invariantsFailed }) {
+function buildOutput({ requestId, seed, findings, invariantsChecked, invariantsFailed }) {
   const numbered = assignIds(sortFindings(findings))
   const codes = countByCode(numbered)
   const residualRisks = [
