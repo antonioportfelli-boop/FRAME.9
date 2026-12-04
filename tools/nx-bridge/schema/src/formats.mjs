@@ -82,7 +82,6 @@ export function isHostname(s) {
  */
 export function isUri(s) {
   if (typeof s !== 'string' || !SCHEME.test(s)) return false
-  if (/[\s\u0000-\u001f\u007f]/.test(s)) return false
   if (/[^\x21-\x7e]/.test(s)) return false
   if (/%(?![0-9A-Fa-f]{2})/.test(s)) return false
   try {
@@ -98,7 +97,7 @@ export function isUri(s) {
 export function isUriReference(s) {
   if (typeof s !== 'string') return false
   if (s === '') return true
-  if (/[\s\u0000-\u001f\u007f]/.test(s) || /[^\x21-\x7e]/.test(s)) return false
+  if (/[^\x21-\x7e]/.test(s)) return false
   if (SCHEME.test(s)) return isUri(s)
   try {
     new URL(s, 'https://nx-bridge.invalid/')
@@ -157,7 +156,7 @@ export const FORMATS = Object.freeze({
 export function isGitRef(s) {
   if (typeof s !== 'string' || s.length > 255) return false
   if (!/^refs\/(heads|tags|pull)\/./.test(s)) return false
-  if (/[\x00-\x20\x7f~^:?*[\\]/.test(s)) return false
+  if ([...s].some(c => c.charCodeAt(0) <= 32 || c.charCodeAt(0) === 127) || /[~^:?*[\\]/.test(s)) return false
   if (s.includes('..') || s.includes('@{') || s.includes('//')) return false
   if (s.endsWith('/') || s.endsWith('.') || s.endsWith('.lock')) return false
   return s.split('/').every((part) => part.length > 0 && !part.startsWith('.'))
