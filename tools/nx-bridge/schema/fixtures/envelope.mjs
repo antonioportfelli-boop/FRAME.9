@@ -71,7 +71,7 @@ export default Object.freeze({
     { name: 'wrong api version', value: w(okRead, { repro: { seed: 's', apiVersion: 'kratt-engine/v1' } }), codes: ['const_mismatch'] },
     { name: 'digest not hex', value: w(okRead, { digest: 'XYZ' }), codes: ['format_invalid'] },
     { name: 'digest upper-case hex', value: w(okRead, { digest: DIGEST_A.toUpperCase() }), codes: ['format_invalid'] },
-    { name: 'missing digest', value: (({ digest, ...rest }) => rest)(okRead), codes: ['required_missing'] },
+    { name: 'missing digest', value: (({ digest: _digest, ...rest }) => rest)(okRead), codes: ['required_missing'] },
     { name: 'extra top-level key', value: w(okRead, { live: true }), codes: ['additional_property'] },
     { name: 'repro has extra key', value: w(okRead, { repro: { seed: 's', apiVersion: 'nx-integration/v1', extra: 'x' } }), codes: ['additional_property'] },
     { name: 'receipt is a string', value: w(okRead, { receipt: 'nxr_1' }), codes: ['any_of_none'] },

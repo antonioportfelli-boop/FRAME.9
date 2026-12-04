@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { inspectRequest, inspectValue, deepFreeze } from '../policy/inspect.mjs'
-import { containsSecrets, redact } from '../policy/secrets.mjs'
+import { containsSecrets } from '../policy/secrets.mjs'
 import { DISABLED_AGENT_IDS, normalizeAgentId } from '../policy/actions.mjs'
 import { asId } from '../policy/result.mjs'
 import { canonicalize, sha256Hex } from '../audit/canonicalize.mjs'

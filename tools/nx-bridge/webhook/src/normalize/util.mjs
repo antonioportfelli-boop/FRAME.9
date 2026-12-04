@@ -73,7 +73,7 @@ export function urlOn(v, hosts) {
 export function gitRef(v) {
   if (typeof v !== 'string' || v.length === 0 || v.length > 255) return null
   if (!v.startsWith('refs/')) return null
-  if (/[\x00-\x20~^:?*[\\\x7f]/.test(v)) return null
+  if ([...v].some(c => c.charCodeAt(0) <= 32 || c.charCodeAt(0) === 127) || /[~^:?*[\\]/.test(v)) return null
   if (v.includes('..') || v.includes('@{') || v.endsWith('/') || v.endsWith('.lock') || v.endsWith('.')) return null
   if (v.split('/').some((seg) => seg === '' || seg.startsWith('.'))) return null
   return v

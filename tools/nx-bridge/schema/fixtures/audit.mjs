@@ -46,7 +46,7 @@ export default Object.freeze({
     { name: 'raw credential in payload', value: e({ payloadRedacted: { password: 'hunter2' } }), codes: ['const_mismatch'] },
     { name: 'bearer value in payload', value: e({ payloadRedacted: { header: 'Bearer ' + 'abc.def.ghi' } }), codes: ['any_of_none'] },
     { name: 'digest wrong length', value: e({ digest: 'abc' }), codes: ['format_invalid'] },
-    { name: 'missing ts', value: (({ ts, ...rest }) => rest)(second), codes: ['required_missing'] },
+    { name: 'missing ts', value: (({ ts: _ts, ...rest }) => rest)(second), codes: ['required_missing'] },
     { name: 'extra key', value: e({ sig: 'x' }), codes: ['additional_property'] },
   ],
 })
