@@ -130,7 +130,7 @@ function isId(value: unknown): value is string {
 
 function isNonEmptyText(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.trim().length > 0 &&
-    value.length <= maxLength && !/[\u0000-\u001f\u007f]/.test(value);
+    value.length <= maxLength && ![...value].some((char) => char.charCodeAt(0) <= 31 || char.charCodeAt(0) === 127);
 }
 
 function isIsoUtc(value: unknown): value is string {
