@@ -1,7 +1,7 @@
 /** Cardinality guards so repo / site ids cannot explode a metric registry. */
 import { DEFAULT_MAX_SERIES_PER_METRIC, METRIC_NAMES, OVERFLOW_LABEL } from './constants.mjs'
 import { seriesKey } from './ids.mjs'
-import { normalizeLabels, sortLabels } from './labels.mjs'
+import { sortLabels } from './labels.mjs'
 import { asInteger, asObject } from './guards.mjs'
 
 export function createCardinalityGuard({ maxSeriesPerMetric = DEFAULT_MAX_SERIES_PER_METRIC, onOverflow } = {}) {
