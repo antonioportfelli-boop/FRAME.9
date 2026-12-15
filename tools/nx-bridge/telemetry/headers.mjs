@@ -47,7 +47,6 @@ export function publicHeaders(headers) {
     if (!isPublicHeader(name) || isBlockedHeader(name)) continue
     if (typeof v === 'string') out[name] = redactString(v)
     else if (typeof v === 'number' && Number.isFinite(v)) out[name] = v
-    else if (typeof v === 'string') out[name] = redactString(String(v))
   }
   return out
 }

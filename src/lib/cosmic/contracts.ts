@@ -128,9 +128,17 @@ function isId(value: unknown): value is string {
   return typeof value === "string" && ID_PATTERN.test(value);
 }
 
+function hasAsciiControlCharacters(value: string): boolean {
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 function isNonEmptyText(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.trim().length > 0 &&
-    value.length <= maxLength && !/[\u0000-\u001f\u007f]/.test(value);
+    value.length <= maxLength && !hasAsciiControlCharacters(value);
 }
 
 function isIsoUtc(value: unknown): value is string {

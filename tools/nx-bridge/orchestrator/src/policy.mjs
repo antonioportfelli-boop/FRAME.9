@@ -133,7 +133,10 @@ export function createPolicy(opts = {}) {
     stats() {
       let allow = 0
       let deny = 0
-      for (const d of decisions) (d.allowed ? (allow += 1) : (deny += 1))
+      for (const d of decisions) {
+        if (d.allowed) allow += 1
+        else deny += 1
+      }
       return { allow, deny, total: decisions.length }
     },
   })

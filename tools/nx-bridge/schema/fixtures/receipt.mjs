@@ -60,7 +60,7 @@ export default Object.freeze({
     { name: 'nx deny receipt', value: denyReceipt },
     {
       name: 'openai completion without optional ids',
-      value: (({ repo, ref, siteId, deployId, previewUrl, ...r }) => ({ ...r, source: 'openai', type: 'openai.completion', action: 'complete' }))(github),
+      value: (({ repo: _repo, ref: _ref, siteId: _siteId, deployId: _deployId, previewUrl: _previewUrl, ...r }) => ({ ...r, source: 'openai', type: 'openai.completion', action: 'complete' }))(github),
     },
     {
       name: 'heartbeat with nested redacted payload',
@@ -85,7 +85,7 @@ export default Object.freeze({
     { name: 'signature hex truncated', value: w({ signature: { alg: 'hmac-sha256', hex: 'abcd' } }), codes: ['any_of_none'] },
     { name: 'nx.deny with ok status', value: { ...denyReceipt, status: 'ok' }, codes: ['const_mismatch'] },
     { name: 'preview url not http', value: { ...signedNetlify, previewUrl: 'javascript:alert(1)' }, codes: ['any_of_none'] },
-    { name: 'missing nonce', value: (({ nonce, ...r }) => r)(github), codes: ['required_missing'] },
+    { name: 'missing nonce', value: (({ nonce: _nonce, ...r }) => r)(github), codes: ['required_missing'] },
     { name: 'extra field', value: w({ extra: 'x' }), codes: ['additional_property'] },
   ],
 })

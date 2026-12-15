@@ -38,7 +38,7 @@ test("maps Gaia CSV source IDs as text and preserves astrometric semantics", () 
 });
 
 test("rejects numeric source_id to prevent 64-bit precision loss", () => {
-  assert.equal(mapGaiaDr3Source({ ...row(), source_id: 5853498713190525696 }, options()).ok, false);
+  assert.equal(mapGaiaDr3Source({ ...row(), source_id: Number("5853498713190525696") }, options()).ok, false);
 });
 
 test("rejects invalid sky coordinates and negative uncertainty values", () => {

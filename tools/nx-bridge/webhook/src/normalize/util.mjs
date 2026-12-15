@@ -5,6 +5,14 @@ export const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100
 export const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+function hasForbiddenRefCharacter(value) {
+  for (const character of value) {
+    const code = character.charCodeAt(0)
+    if (code <= 0x20 || code === 0x7f) return true
+  }
+  return ['~', '^', ':', '?', '*', '[', '\\'].some((character) => value.includes(character))
+}
+
 export function isObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
@@ -73,7 +81,7 @@ export function urlOn(v, hosts) {
 export function gitRef(v) {
   if (typeof v !== 'string' || v.length === 0 || v.length > 255) return null
   if (!v.startsWith('refs/')) return null
-  if (/[\x00-\x20~^:?*[\\\x7f]/.test(v)) return null
+  if (hasForbiddenRefCharacter(v)) return null
   if (v.includes('..') || v.includes('@{') || v.endsWith('/') || v.endsWith('.lock') || v.endsWith('.')) return null
   if (v.split('/').some((seg) => seg === '' || seg.startsWith('.'))) return null
   return v

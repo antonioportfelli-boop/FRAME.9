@@ -3,7 +3,6 @@ import { METRIC_NAMES } from './constants.mjs'
 import { wrapClock } from './clock.mjs'
 import { failClosed, ok } from './_common/integration-api.mjs'
 import { buildAttributes } from './attributes.mjs'
-import { classifyCall } from './taxonomy/classify.mjs'
 import { normalizeLabels } from './labels.mjs'
 import { asString } from './guards.mjs'
 

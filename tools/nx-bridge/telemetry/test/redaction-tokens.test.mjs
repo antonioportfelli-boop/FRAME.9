@@ -4,7 +4,7 @@ import { createTelemetry, createClock } from '../index.mjs'
 import { scanSecrets, containsSecret, redactAll, scrubOrReplace } from '../redaction.mjs'
 import { publicHeaders } from '../headers.mjs'
 import { DIRTY_HEADERS, DIRTY_ATTRIBUTES, FAKE_SECRETS, secretValues } from '../fixtures/tokens.mjs'
-import { SAMPLE_CALLS, callsWithDirtyHeaders } from '../fixtures/calls.mjs'
+import { callsWithDirtyHeaders } from '../fixtures/calls.mjs'
 import { renderPrometheus } from '../exporters/prometheus.mjs'
 
 function assertClean(label, value) {

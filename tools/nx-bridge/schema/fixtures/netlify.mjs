@@ -56,7 +56,7 @@ export const netlifyProject = Object.freeze({
     { name: 'url with whitespace', value: p({ url: 'http://kratt fabric.netlify.app' }), codes: ['format_invalid'] },
     { name: 'deploy id wrong length', value: p({ current_deploy_id: '6b09b607' }), codes: ['format_invalid'] },
     { name: 'bad custom domain', value: p({ custom_domain: '-bad-.example' }), codes: ['any_of_none'] },
-    { name: 'missing url', value: (({ url, ...rest }) => rest)(project), codes: ['required_missing'] },
+    { name: 'missing url', value: (({ url: _url, ...rest }) => rest)(project), codes: ['required_missing'] },
     { name: 'unknown state', value: p({ state: 'deploying' }), codes: ['enum_mismatch'] },
   ],
 })
