@@ -50,3 +50,17 @@ Android runs Linux but restricts userland access to kernel and device metadata. 
 - Roadmap: `docs/FRAME9-HARDWARE-AWARENESS-100.md`.
 
 Next: run the snapshot on the user's **physical Linux laptop**, compare with `uname -r`, `lscpu`, `free -m`, and only then design the authenticated pairing layer.
+
+## W03 isolated transport
+
+The optional one-request adapter frame9_secure_probe.py requires Linux, Python 3.11+
+and OpenSSL 3 with Ed25519. A trusted supervisor passes a private configuration on
+stdin and reads a loopback port and PID from stdout. The single GET requires TLS
+1.3, a sandbox CA, the pinned KRATT leaf and tenant URI, and a one-use bearer.
+The response signs the minimized payload digest and the supervisor-supplied
+correlation, challenge, artifact and source binding using the CIA v1 profile.
+An OS report conveys no permission. Thermal readings are limited to the first
+16 zones. Missing temperatures are null. A render node conveys no GPU compute
+claim. Memory headroom uses available MiB below ten percent of total as a
+review hint. No model, serial, hostname, uptime, kernel release or paths leave
+the probe. The supervisor must tear down stalled processes and discard keys.
