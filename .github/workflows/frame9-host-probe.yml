@@ -26,3 +26,34 @@ jobs:
           python3 tools/host-probe/frame9_host_probe.py snapshot > /tmp/frame9-snapshot.json
           python3 -c 'import json; v=json.load(open("/tmp/frame9-snapshot.json")); assert v["schema_version"] == 1 and v["kernel"]["name"] == "Linux" and "hostname" not in v'
           rm -f /tmp/frame9-snapshot.json
+
+  review-package:
+    name: Rebuild and compare the read-only CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check inputs, run isolated CLI tests and compare both builds
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          python3 --version
+          python3 -B -m unittest discover -s tools/host-probe -p 'test_*.py' -v
+          out="$RUNNER_TEMP/frame9-review"
+          mkdir "$out"
+          python3 -I -B -S tools/host-probe/build_probe.py "$out/frame9-probe.pyz"
+          python3 -I -B -S tools/host-probe/build_probe.py "$RUNNER_TEMP/second.pyz"
+          cmp "$out/frame9-probe.pyz" "$RUNNER_TEMP/second.pyz"
+          cd "$out"
+          sha256sum frame9-probe.pyz | tee SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frame9-probe-review-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/frame9-review/
+          if-no-files-found: error
+          retention-days: 14
