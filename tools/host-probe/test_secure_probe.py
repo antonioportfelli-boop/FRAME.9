@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from frame9_secure_probe import collect_manifest, validate_manifest, SCHEMA_VERSION
+from frame9_secure_probe import collect_manifest, validate_manifest, valid_host_id, SCHEMA_VERSION
 
 
 class ManifestTests(unittest.TestCase):
@@ -58,7 +58,7 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue(validate_manifest(value))
 
     def test_host_id_must_be_supervisor_assigned_and_bounded(self):
-        for invalid in ("", "host name", "../node", "a" * 65, "serial:1234"):
+        for invalid in ("", "host name", "../node", "a" * 65, "serial:1234", "mac:AA:BB"):
             with self.subTest(host_id=invalid), self.assertRaises(ValueError):
                 collect_manifest(invalid)
 
