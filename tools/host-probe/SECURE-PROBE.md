@@ -25,3 +25,18 @@ enrollment, mTLS proof, execution admission, or a production readiness claim.
 The existing W03 supervisor path must independently authenticate the
 source, bind the host packet to a fresh challenge and verify current trust
 before any downstream processing.
+
+## Validation boundary
+
+`validate_manifest` checks the decoded v1 structure, including nested fields.
+It rejects extra fields, non-boolean safety flags, unknown probe versions,
+invalid UTC millisecond timestamps, non-integer counts, inconsistent memory
+values and unsorted, repeated or inconsistent capabilities. An accessible
+memory interface may still yield null measurements. Absence of that interface
+requires both measurements to be null.
+
+Validation makes no clock freshness or identity decision. The consumer must
+bound the original bytes, reject ambiguous JSON before decoding loses
+duplicate fields, compare the assigned ID with its own supervisor context,
+check freshness and apply any tighter downstream limits. Do not log the
+raw manifest. The CLI continues to emit one compact, sorted JSON line.
