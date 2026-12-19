@@ -68,6 +68,13 @@ def _safe_architecture(value: str) -> str:
     return "unknown"
 
 
+def valid_host_id(value: object) -> bool:
+    if not isinstance(value, str) or not HOST_ID.fullmatch(value):
+        return False
+    reserved = {"serial", "mac", "ip", "hostname", "imei", "android-id"}
+    return value.lower().split(":", 1)[0] not in reserved
+
+
 def collect_manifest(
     host_id: str,
     *,
@@ -76,7 +83,7 @@ def collect_manifest(
     sys_path: Path = Path("/sys"),
 ) -> dict[str, Any]:
     """Collect aggregate capability facts without inferring a hardware identity."""
-    if not isinstance(host_id, str) or not HOST_ID.fullmatch(host_id):
+    if not valid_host_id(host_id):
         raise ValueError("FRAME9_HOST_ID_INVALID")
 
     system = platform.system()
@@ -151,7 +158,7 @@ def validate_manifest(value: dict[str, Any]) -> bool:
     }
     if not isinstance(value, dict) or set(value) != expected:
         return False
-    if value["schema_version"] != SCHEMA_VERSION or not HOST_ID.fullmatch(str(value["host_id"])):
+    if value["schema_version"] != SCHEMA_VERSION or not valid_host_id(value["host_id"]):
         return False
     if value["verification_state"] != "UNVERIFIED" or value["authority"] != "NONE" or value["execution_started"] is not False:
         return False
