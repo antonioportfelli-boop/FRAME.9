@@ -54,7 +54,13 @@ python3 -I -B -S /tmp/frame9-probe.pyz --host-id test-only-slot
 ```
 
 The builder uses the standard library, refuses to overwrite an existing
-file and prints the SHA-256 of the completed zipapp. The archive contains
+file and prints the SHA-256 of the completed zipapp. On a local filesystem
+supporting hard links, it flushes a private sibling file before making the
+final name visible, without overwriting or following an existing final name.
+An interrupted build can leave a private .frame9-build-* temporary file;
+discard it after confirming the build has stopped and run the builder again
+if the final path is absent. This does not promise host power-loss recovery.
+The archive contains
 only the reviewed Python entry point and the repository MIT license, in a
 fixed order with fixed timestamps and modes. The input pins refer to
 the probe and license from commit `69bc8d44dc236ebc5bf361a0f0d8f96866f6a543`.

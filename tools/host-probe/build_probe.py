@@ -4,7 +4,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import os
 from pathlib import Path
+import tempfile
 import zipfile
 
 
@@ -36,6 +38,23 @@ def build(root: Path) -> bytes:
     return output.getvalue()
 
 
+def publish(output: Path, data: bytes) -> None:
+    """Publish a complete file without replacing an existing destination."""
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=output.parent, prefix=".frame9-build-", suffix=".tmp", delete=False,
+        ) as stream:
+            temp = Path(stream.name)
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temp, output)
+    finally:
+        if temp is not None:
+            temp.unlink()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New .pyz file in an existing local directory")
@@ -44,8 +63,7 @@ def main() -> None:
         parser.error("FRAME9_BUILD_EXPECTED_PYZ")
     try:
         data = build(Path(__file__).resolve().parents[2])
-        with args.output.open("xb") as stream:
-            stream.write(data)
+        publish(args.output, data)
     except FileExistsError:
         parser.error("FRAME9_BUILD_OUTPUT_EXISTS")
     except (OSError, ValueError):

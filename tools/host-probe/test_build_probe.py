@@ -57,6 +57,27 @@ class PackageTests(unittest.TestCase):
                 source.unlink()
                 shutil.copyfile(ROOT / name, source)
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux file-size limits")
+    def test_publish_failure_leaves_no_partial_output_and_can_retry(self):
+        isolated = self.root / "failed-write"
+        isolated.mkdir()
+        package = isolated / "probe.pyz"
+        limited = (
+            "import resource, runpy, signal, sys; "
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN); "
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096)); "
+            "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+        )
+        result = run_python(isolated, "-c", limited, BUILDER, package)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"FRAME9_BUILD_FAILED", result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(list(isolated.iterdir()), [])
+        retry = run_python(isolated, BUILDER, package)
+        self.assertEqual(retry.returncode, 0)
+        self.assertEqual(package.read_bytes(), build(ROOT))
+        self.assertEqual(list(isolated.iterdir()), [package])
+
     def test_cli_build_and_read_only_probe_from_empty_directory(self):
         isolated = self.root / "isolated"
         isolated.mkdir()
