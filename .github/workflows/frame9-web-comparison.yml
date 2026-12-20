@@ -1,0 +1,81 @@
+name: FRAME.9 web output comparison
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/frame9-web-comparison.yml'
+      - 'package*.json'
+      - 'vite.config.ts'
+      - 'public/**'
+      - 'scripts/**'
+      - 'server/**'
+      - 'src/**'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: frame9_setup
+          POSTGRES_DB: frame9_auth_test
+          POSTGRES_PASSWORD: local_fixture
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U frame9_setup -d frame9_auth_test"
+          --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      DATABASE_URL: ""
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.24.0'
+          cache: npm
+      - name: Prepare disposable authentication schema and read-only login
+        env:
+          PGPASSWORD: local_fixture
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U frame9_setup -d frame9_auth_test \
+            -f migrations/auth/0001_auth.sql -f scripts/auth-test-reader.sql
+          echo "FRAME9_AUTH_TEST_PORT=$PGPORT" >> "$GITHUB_ENV"
+      - name: Compare all paths and bytes across two independent installations
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          work="$(mktemp -d "$RUNNER_TEMP/frame9.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          for build in first second; do
+            mkdir "$work/$build"
+            git archive --format=tar HEAD | tar -xf - -C "$work/$build"
+            (
+              cd "$work/$build"
+              npm ci --ignore-scripts --no-audit --no-fund
+              npm run build:repro
+              cmp src/routeTree.gen.ts "$GITHUB_WORKSPACE/src/routeTree.gen.ts"
+              node scripts/check-repro-output.mjs
+              npm run test:auth-route
+              cd .vercel/output
+              test -f nitro.json
+              test -f config.json
+              test -z "$(find . ! -type f ! -type d -print -quit)"
+              find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$work/$build.sha256"
+            )
+          done
+          diff -u "$work/first.sha256" "$work/second.sha256"
+          echo "FRAME9_WEB_MATCH $EXPECTED_HEAD $SOURCE_DATE_EPOCH"
+          wc -l < "$work/first.sha256"
+          sha256sum "$work/first.sha256" | cut -d' ' -f1

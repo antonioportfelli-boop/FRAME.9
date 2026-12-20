@@ -65,14 +65,16 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/host-address' | '/api/rdap' | '/api/auth/$'
+  fullPaths: '/' | '/login' | '/api/host-address' | '/api/rdap' | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/host-address' | '/api/rdap' | '/api/auth/$'
-  id: '__root__' | '/' | '/api/host-address' | '/api/rdap' | '/api/auth/$'
-  fullPaths: '/' | '/login' | '/api/host-address' | '/api/rdap'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/api/host-address' | '/api/rdap'
-  id: '__root__' | '/' | '/login' | '/api/host-address' | '/api/rdap'
+  to: '/' | '/login' | '/api/host-address' | '/api/rdap' | '/api/auth/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/api/host-address'
+    | '/api/rdap'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {

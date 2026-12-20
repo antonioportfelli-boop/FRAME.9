@@ -2,6 +2,7 @@
 // CI runs it after BUILD). Exercises the real Better Auth instance mounted at
 // /api/auth/* — no mocks. Run: npm run test:auth-route
 import { test } from "node:test";
+import { Client } from "pg";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,12 +12,30 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = join(root, ".vercel/output/functions/__server.func/index.mjs");
 const ORIGIN = "http://localhost:8080";
 
-// Deployed mode: the deployer always injects DATABASE_URL with auth. Point it at
-// a closed port so ANY database query on these paths fails loudly (500 or
-// unhandled rejection) — the denials below must come from Better Auth itself.
-// (Without DATABASE_URL the built output falls back to PGLite, whose data files
-// are not traced into .vercel/output — tracked separately as baseline debt.)
-process.env.DATABASE_URL = "postgres://frame9:unused@127.0.0.1:9/none";
+// Better Auth checks the schema on the first enabled request. Use only a
+// disposable loopback fixture with a SELECT-only user. Ignore DATABASE_URL.
+const port = process.env.FRAME9_AUTH_TEST_PORT;
+assert.ok(typeof port === "string" && /^[1-9]\d{3,4}$/.test(port) &&
+  Number(port) >= 1024 && Number(port) <= 65535,
+  "Set FRAME9_AUTH_TEST_PORT for the disposable PostgreSQL fixture (docs/w03-reproducible-web.md)");
+process.env.DATABASE_URL = `postgres://frame9_reader:local_fixture@127.0.0.1:${port}/frame9_auth_test`;
+
+test("fixture reader can inspect all four tables but has no write grants", async () => {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    assert.equal((await db.query("SHOW transaction_read_only")).rows[0].transaction_read_only, "on");
+    for (const table of ["user", "session", "account", "verification"]) {
+      const result = await db.query(
+        "SELECT has_table_privilege($1, 'SELECT') AS read, has_table_privilege($1, 'INSERT,UPDATE,DELETE,TRUNCATE') AS write",
+        ['public."' + table + '"'],
+      );
+      assert.deepEqual(result.rows, [{ read: true, write: false }]);
+    }
+  } finally {
+    await db.end();
+  }
+});
 
 test("route is registered in the generated route tree", () => {
   assert.ok(existsSync(join(root, "src/routes/api/auth/$.ts")));
