@@ -40,7 +40,7 @@ function validKey(key, type) {
 }
 
 function bodyDigest(body) {
-  const { evidenceDigest, ...unsigned } = body;
+  const unsigned = Object.fromEntries(Object.entries(body).filter(([field]) => field !== 'evidenceDigest'));
   return sha256(canonical(unsigned));
 }
 
