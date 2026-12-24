@@ -89,8 +89,8 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint -- --max-warnings=0
-      - name: Authentication invariant
-        run: npm run check:auth
+      - name: Authentication invariant (disposable Vite dev server)
+        run: node scripts/check-auth-invariant-ci.mjs
       - name: Test
         run: npm test
       - name: Build without database migration
