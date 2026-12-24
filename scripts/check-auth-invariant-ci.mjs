@@ -1,67 +1,76 @@
 #!/usr/bin/env node
 /**
- * Run the auth-build invariant against a real, short-lived Vite dev server.
- *
- * scripts/check-auth-invariant.mjs intentionally probes a live /__app-env
- * endpoint. Calling "npm run check:auth" without starting the dev server is
- * an invalid test setup and produces an indeterminate result (exit 2).
+ * Verify the dev/build auth invariant against the exact Vite server instance
+ * owned by this process. No caller-supplied URL or pre-existing port is trusted.
  */
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { createServer } from "vite";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   buildAuthEnabled,
   compareAuthInvariant,
   probeDevAuthEnabled,
 } from "./check-auth-invariant.mjs";
-import { projectRoot } from "./with-app-env.mjs";
+import { mergeAppEnv, projectRoot, readAppEnv } from "./with-app-env.mjs";
 
-const DEV_URL = process.env.FRAME9_AUTH_DEV_URL || "http://127.0.0.1:8080";
 const READY_TIMEOUT_MS = Number(process.env.FRAME9_AUTH_READY_TIMEOUT_MS || 45_000);
-const POLL_INTERVAL_MS = 250;
+const PROBE_TIMEOUT_MS = 1_000;
+const POLL_INTERVAL_MS = 100;
 
-function startDevServer() {
-  // Use the same app-env wrapper and Vite entry point as package.json's "dev"
-  // script. The wrapper forwards SIGTERM to Vite so both processes are cleaned.
-  return spawn(
-    process.execPath,
-    [
-      "scripts/with-app-env.mjs",
-      process.execPath,
-      "node_modules/vite/bin/vite.js",
-      "dev",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      "8080",
-    ],
-    {
-      cwd: projectRoot(),
-      env: process.env,
-      stdio: "inherit",
-      windowsHide: true,
-    },
-  );
-}
-
-async function stopChild(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  try {
-    child.kill("SIGTERM");
-  } catch {
-    return;
-  }
-  await Promise.race([
-    once(child, "exit").catch(() => undefined),
-    sleep(5_000),
-  ]);
-  if (child.exitCode === null && child.signalCode === null) {
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // The process may have exited between the state check and kill.
+export async function waitForDevAuthEnabled(
+  devUrl,
+  {
+    timeoutMs = 45_000,
+    probeTimeoutMs = PROBE_TIMEOUT_MS,
+    intervalMs = POLL_INTERVAL_MS,
+    probe = probeDevAuthEnabled,
+    fetchImpl = fetch,
+    pause = sleep,
+    now = Date.now,
+  } = {},
+) {
+  for (const [name, value, min, max] of [
+    ["timeoutMs", timeoutMs, 1_000, 120_000],
+    ["probeTimeoutMs", probeTimeoutMs, 1, 10_000],
+    ["intervalMs", intervalMs, 1, 5_000],
+  ]) {
+    if (!Number.isSafeInteger(value) || value < min || value > max) {
+      throw new Error(`${name} must be an integer from ${min} to ${max}`);
     }
   }
+
+  const deadline = now() + timeoutMs;
+  while (now() < deadline) {
+    const remaining = deadline - now();
+    const controller = new AbortController();
+    const probeTimer = setTimeout(
+      () => controller.abort(new Error("auth endpoint probe timed out")),
+      Math.max(1, Math.min(probeTimeoutMs, remaining)),
+    );
+
+    let observed = null;
+    try {
+      observed = await probe(
+        devUrl,
+        (url) => fetchImpl(url, { signal: controller.signal }),
+      );
+    } catch {
+      observed = null;
+    } finally {
+      clearTimeout(probeTimer);
+    }
+
+    // Do not accept a response that arrived after the overall deadline.
+    if (observed !== null) {
+      if (now() < deadline) return observed;
+      break;
+    }
+
+    const remainingAfterProbe = deadline - now();
+    if (remainingAfterProbe <= 0) break;
+    await pause(Math.min(intervalMs, remainingAfterProbe));
+  }
+
+  throw new Error(`Vite dev server did not expose /__app-env within ${timeoutMs}ms`);
 }
 
 async function main() {
@@ -69,35 +78,43 @@ async function main() {
     throw new Error("FRAME9_AUTH_READY_TIMEOUT_MS must be an integer from 1000 to 120000");
   }
 
-  const child = startDevServer();
-  let childError = null;
-  child.on("error", (error) => {
-    childError = error;
+  const root = projectRoot();
+  const mergedEnv = mergeAppEnv(readAppEnv(root), process.env);
+  for (const [key, value] of Object.entries(mergedEnv)) {
+    if (key.startsWith("VITE_") && typeof value === "string") {
+      process.env[key] = value;
+    }
+  }
+
+  // Let Vite choose an unused ephemeral port and retain the actual server
+  // handle. This prevents a stale listener or URL override from satisfying
+  // the check before the server created for this run has successfully bound.
+  const server = await createServer({
+    root,
+    logLevel: "error",
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      strictPort: true,
+    },
   });
 
   try {
-    const deadline = Date.now() + READY_TIMEOUT_MS;
-    let devAuthEnabled = null;
-
-    while (Date.now() < deadline) {
-      if (childError) throw childError;
-      if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error("Vite dev server exited before /__app-env became available");
-      }
-
-      devAuthEnabled = await probeDevAuthEnabled(DEV_URL);
-      if (devAuthEnabled !== null) break;
-      await sleep(POLL_INTERVAL_MS);
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === "string" || !Number.isInteger(address.port)) {
+      throw new Error("Vite did not expose the bound loopback server address");
     }
 
-    if (devAuthEnabled === null) {
-      throw new Error(`Vite dev server did not expose /__app-env within ${READY_TIMEOUT_MS}ms`);
-    }
-
+    const devUrl = `http://127.0.0.1:${address.port}`;
+    const devAuthEnabled = await waitForDevAuthEnabled(devUrl, {
+      timeoutMs: READY_TIMEOUT_MS,
+    });
     const result = compareAuthInvariant({
       devAuthEnabled,
-      buildAuthEnabled: buildAuthEnabled(),
+      buildAuthEnabled: buildAuthEnabled(root, process.env),
     });
+
     if (result.status !== "ok") {
       console.error(result.message);
       process.exitCode = result.status === "diverged" ? 1 : 2;
@@ -106,11 +123,13 @@ async function main() {
 
     console.log(result.message);
   } finally {
-    await stopChild(child);
+    await server.close();
   }
 }
 
-main().catch((error) => {
-  console.error("[auth-invariant-ci]", error?.stack || error?.message || error);
-  process.exitCode = 2;
-});
+if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  main().catch((error) => {
+    console.error("[auth-invariant-ci]", error?.stack || error?.message || error);
+    process.exitCode = 2;
+  });
+}
