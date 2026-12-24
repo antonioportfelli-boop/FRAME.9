@@ -10,7 +10,7 @@ import {
   compareAuthInvariant,
   probeDevAuthEnabled,
 } from "./check-auth-invariant.mjs";
-import { mergeAppEnv, projectRoot, readAppEnv } from "./with-app-env.mjs";
+import { isMainModule, mergeAppEnv, projectRoot, readAppEnv } from "./with-app-env.mjs";
 
 const READY_TIMEOUT_MS = Number(process.env.FRAME9_AUTH_READY_TIMEOUT_MS || 45_000);
 const PROBE_TIMEOUT_MS = 1_000;
@@ -127,7 +127,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (isMainModule(import.meta.url)) {
   main().catch((error) => {
     console.error("[auth-invariant-ci]", error?.stack || error?.message || error);
     process.exitCode = 2;
